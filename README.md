@@ -4,7 +4,7 @@
 
 **One floating button. Talk anywhere.** An offline voice-typing and voice-notes app for Android.
 
-<p align="center"><img src="docs/demo.gif" width="320" alt="Sibau demo: typing into a search box, then saving a titled note"><br><sub>Animated mock-up of the app</sub></p>
+<p align="center"><img src="docs/demo.gif" width="100%" alt="Sibau demo: typing into a search box, saving a titled note, finding it in Notes"></p>
 
 - **A text box is selected** (YouTube search, Google, WhatsApp, email…): tap the button, talk, tap again, and Sibau types what you said straight into the box.
 - **Nothing is selected:** Sibau saves it as a note, with the date and a short title written by a small on-phone AI.
