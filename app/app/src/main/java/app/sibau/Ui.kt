@@ -119,9 +119,8 @@ fun SetupScreen(a: MainActivity, onDone: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(INK), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(22.dp).clip(CircleShape).border(2.5.dp, ACC, CircleShape))
-            }
+            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.sibau_logo), contentDescription = null,
+                modifier = Modifier.size(40.dp).clip(RoundedCornerShape(11.dp)))
             Text("sibau", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = INK)
         }
         Text("One button.\nTalk anywhere.", fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, color = INK)
@@ -390,7 +389,7 @@ fun SettingsScreen(a: MainActivity, onSetup: () -> Unit) {
         Card(pad = 4) {
             InfoRow("Run setup again", "Microphone, button, Xiaomi battery and lock screen", "›", onClick = onSetup)
         }
-        Text("Sibau 1.0 · open source · audio is never saved and nothing leaves this phone.",
+        Text("Sibau 1.1 · open source · audio is never saved and nothing leaves this phone.",
             fontSize = 12.sp, color = MUTED, modifier = Modifier.padding(vertical = 16.dp))
     }
 }

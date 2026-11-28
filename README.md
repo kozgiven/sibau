@@ -1,3 +1,5 @@
+<img src="docs/icon.png" width="96" alt="Sibau icon">
+
 # Sibau
 
 **One floating button. Talk anywhere.** An offline voice-typing and voice-notes app for Android.
