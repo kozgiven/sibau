@@ -3,10 +3,14 @@ package app.sibau
 import android.accessibilityservice.AccessibilityService
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
@@ -203,27 +207,60 @@ class SibauAccessibility : AccessibilityService() {
         if (pkg == null) "text box" else packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
     } catch (e: Exception) { "text box" }
 
-    /** Inserts at the cursor. Returns an undo action, or null if the box refused the text. */
+    /**
+     * Inserts at the cursor. Returns an undo action, or null if the box refused the text.
+     *
+     * Pastes when the box supports it, so only the new words are added and the rest of the box
+     * (bold, headings, links, Obsidian/Notion formatting) is left exactly as it was.
+     * Replacing the whole text is only a fallback for plain boxes that can't paste.
+     */
     fun insert(t: Target, text: String): (() -> Unit)? {
         val node = t.node
         try { node.refresh() } catch (_: Exception) {}
         val showingHint = Build.VERSION.SDK_INT >= 26 && node.isShowingHintText
         val cur = if (showingHint) "" else node.text?.toString().orEmpty()
-        var s = node.textSelectionStart; var e = node.textSelectionEnd
-        if (s < 0 || s > cur.length) s = cur.length
-        if (e < s || e > cur.length) e = s
+        val rawS = node.textSelectionStart; val rawE = node.textSelectionEnd
+        val known = rawS in 0..cur.length && rawE in rawS..cur.length
+        val s = if (known) rawS else cur.length
+        val e = if (known) rawE else s
         val before = cur.substring(0, s); val after = cur.substring(e)
         var ins = text
-        val prev = before.trimEnd()
-        if (prev.isNotEmpty() && prev.last() !in ".!?\n" && !ins.startsWith("I ") && !ins.startsWith("I'") && ins.length > 1 && ins[1].isLowerCase())
-            ins = ins[0].lowercaseChar() + ins.substring(1)
-        if (!node.isMultiLine && cur.isBlank() && ins.endsWith(".") && ins.count { it == '.' } == 1) ins = ins.dropLast(1)
-        if (before.isNotEmpty() && !before.last().isWhitespace()) ins = " $ins"
-        if (after.isNotEmpty() && !after.first().isWhitespace() && after.first() !in ".,!?") ins = "$ins "
+        if (known || cur.isEmpty()) {
+            val prev = before.trimEnd()
+            if (prev.isNotEmpty() && prev.last() !in ".!?\n" && !ins.startsWith("I ") && !ins.startsWith("I'") && ins.length > 1 && ins[1].isLowerCase())
+                ins = ins[0].lowercaseChar() + ins.substring(1)
+            if (!node.isMultiLine && cur.isBlank() && ins.endsWith(".") && ins.count { it == '.' } == 1) ins = ins.dropLast(1)
+            if (before.isNotEmpty() && !before.last().isWhitespace()) ins = " $ins"
+            if (after.isNotEmpty() && !after.first().isWhitespace() && after.first() !in ".,!?") ins = "$ins "
+        }
+
+        val canPaste = node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_PASTE }
+        if (canPaste) {
+            val cm = getSystemService(ClipboardManager::class.java)
+            val old = try { cm.primaryClip } catch (_: Exception) { null }
+            cm.setPrimaryClip(ClipData.newPlainText("Sibau", ins))
+            if (node.performAction(AccessibilityNodeInfo.ACTION_PASTE)) {
+                // put back whatever you had copied before (Android allows this on some phones only)
+                if (old != null) Handler(Looper.getMainLooper()).postDelayed({ try { cm.setPrimaryClip(old) } catch (_: Exception) {} }, 600)
+                val start = s; val end = s + ins.length
+                return {
+                    // undo: select exactly the words we added and cut them, leaving everything else alone
+                    try {
+                        node.refresh()
+                        node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply {
+                            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, start)
+                            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, end)
+                        })
+                        node.performAction(AccessibilityNodeInfo.ACTION_CUT)
+                    } catch (_: Exception) {}
+                }
+            }
+        }
+
+        // plain boxes that can't paste: rebuild the text (no formatting to lose there)
         val ok = setText(node, before + ins + after)
         if (!ok) return null
-        val pos = before.length + ins.length
-        setSelection(node, pos)
+        setSelection(node, before.length + ins.length)
         return {
             try { node.refresh(); setText(node, cur); setSelection(node, s) } catch (_: Exception) {}
         }

@@ -389,7 +389,7 @@ fun SettingsScreen(a: MainActivity, onSetup: () -> Unit) {
         Card(pad = 4) {
             InfoRow("Run setup again", "Microphone, button, Xiaomi battery and lock screen", "›", onClick = onSetup)
         }
-        Text("Sibau 1.1 · open source · audio is never saved and nothing leaves this phone.",
+        Text("Sibau 1.2 · open source · audio is never saved and nothing leaves this phone.",
             fontSize = 12.sp, color = MUTED, modifier = Modifier.padding(vertical = 16.dp))
     }
 }
