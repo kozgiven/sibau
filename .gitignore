@@ -1,0 +1,15 @@
+# build output
+.gradle/
+build/
+*.apk
+*.aab
+# local machine + secrets
+local.properties
+keystore.properties
+*.jks
+*.keystore
+.idea/
+*.iml
+# private planning + design drafts (contain personal examples)
+PLAN.md
+design/

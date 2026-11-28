@@ -1,0 +1,432 @@
+package app.sibau
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+val BG = Color(0xFFF4F2ED); val SURF = Color.White; val INK = Color(0xFF141417); val MUTED = Color(0xFF6E6C74)
+val LINE = Color(0xFFE5E2DB); val ACC = Color(0xFFFF5B2E); val ACC_SOFT = Color(0xFFFFE6DC)
+val OK = Color(0xFF1F9D63); val OK_SOFT = Color(0xFFDDF3E7); val GOLD = Color(0xFFB87512)
+
+@Composable
+fun SibauApp(a: MainActivity) {
+    MaterialTheme(colorScheme = lightColorScheme(primary = INK, background = BG, surface = SURF)) {
+        Surface(color = BG, modifier = Modifier.fillMaxSize().systemBarsPadding()) {
+            var showSetup by remember { mutableStateOf(!Store.setupDone) }
+            if (showSetup) SetupScreen(a) { a.finishSetup(); showSetup = false }
+            else if (a.openNote >= 0) NoteScreen(a.openNote) { a.openNote = -1 }
+            else Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f)) {
+                    when (a.tab) {
+                        0 -> NotesScreen { a.openNote = it }
+                        1 -> WordsScreen()
+                        else -> SettingsScreen(a) { showSetup = true }
+                    }
+                }
+                NavBar(a.tab) { a.tab = it }
+            }
+        }
+    }
+}
+
+// ---------------- building blocks ----------------
+
+@Composable fun H1(t: String, sub: String? = null) = Column(Modifier.padding(top = 8.dp, bottom = 4.dp)) {
+    Text(t, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = INK, letterSpacing = (-0.5).sp)
+    if (sub != null) Text(sub, fontSize = 13.sp, color = MUTED)
+}
+
+@Composable fun Card(modifier: Modifier = Modifier, pad: Int = 16, content: @Composable ColumnScope.() -> Unit) =
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(SURF).border(1.dp, LINE, RoundedCornerShape(18.dp)).padding(pad.dp), content = content)
+
+@Composable fun Chip(t: String, bg: Color = BG, fg: Color = INK, onClick: (() -> Unit)? = null) =
+    Text(t, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = fg,
+        modifier = Modifier.clip(RoundedCornerShape(50)).background(bg).let { if (onClick != null) it.clickable { onClick() } else it }
+            .padding(horizontal = 12.dp, vertical = 7.dp))
+
+@Composable fun BigButton(t: String, enabled: Boolean = true, onClick: () -> Unit) =
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (enabled) INK else LINE)
+        .clickable(enabled = enabled) { onClick() }.padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
+        Text(t, color = if (enabled) Color.White else MUTED, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+    }
+
+@Composable fun SectionLabel(t: String) =
+    Text(t.uppercase(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MUTED, letterSpacing = 0.6.sp,
+        modifier = Modifier.padding(start = 4.dp, top = 14.dp, bottom = 6.dp))
+
+@Composable fun Divider() = Box(Modifier.fillMaxWidth().height(1.dp).background(LINE))
+
+@Composable
+fun NavBar(sel: Int, onSel: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().background(SURF).border(1.dp, LINE).padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceAround) {
+        listOf("Notes" to "▤", "Words" to "Aa", "Settings" to "⚙").forEachIndexed { i, (label, glyph) ->
+            val on = i == sel
+            Column(Modifier.clip(RoundedCornerShape(12.dp)).clickable { onSel(i) }.padding(horizontal = 14.dp, vertical = 2.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.clip(RoundedCornerShape(50)).background(if (on) ACC_SOFT else Color.Transparent).padding(horizontal = 18.dp, vertical = 3.dp)) {
+                    Text(glyph, fontSize = 17.sp, color = if (on) ACC else MUTED, fontWeight = FontWeight.Bold)
+                }
+                Text(label, fontSize = 11.sp, color = if (on) INK else MUTED, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
+            }
+        }
+    }
+}
+
+// ---------------- setup ----------------
+
+@Composable
+fun SetupScreen(a: MainActivity, onDone: () -> Unit) {
+    val tick by a.resumeTick
+    var progress by remember { mutableStateOf(Models.progress(a)) }
+    var modelsReady by remember { mutableStateOf(Models.allReady(a)) }
+    LaunchedEffect(Unit) { while (true) { progress = Models.progress(a); modelsReady = Models.allReady(a); delay(1000) } }
+    val mic = remember(tick) { a.micGranted() }
+    var a11y by remember { mutableStateOf(SibauAccessibility.isEnabled(a)) }
+    LaunchedEffect(tick) { while (true) { a11y = SibauAccessibility.isEnabled(a); delay(1500) } }
+    val battery = remember(tick) { a.batteryOk() }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(INK), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(22.dp).clip(CircleShape).border(2.5.dp, ACC, CircleShape))
+            }
+            Text("sibau", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = INK)
+        }
+        Text("One button.\nTalk anywhere.", fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, color = INK)
+        Text("Typing in a box? Sibau types what you say into it. Nothing selected? It saves a note and names it for you.",
+            fontSize = 14.sp, color = MUTED, lineHeight = 20.sp)
+
+        Step(1, "Microphone", "So Sibau can hear you", mic) { a.askMic() }
+
+        Card(pad = 14) {
+            StepRow(2, "Download the models", "Parakeet (speech) + Gemma (titles), %d MB once. Use Wi-Fi.".format(Models.totalBytes / 1_000_000), modelsReady,
+                if (modelsReady) null else if (progress.running) null else if (progress.failed) "Retry" else "Download") { Models.download(a) }
+            if (!modelsReady && (progress.running || progress.done > 0)) {
+                Spacer(Modifier.height(10.dp))
+                LinearProgressIndicator(progress = { (progress.done.toFloat() / progress.total).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)), color = ACC, trackColor = BG)
+                Spacer(Modifier.height(6.dp))
+                Text("%d / %d MB%s".format(progress.done / 1_000_000, progress.total / 1_000_000, if (progress.failed) " · a download failed, tap Retry" else ""),
+                    fontSize = 12.sp, color = MUTED)
+            }
+        }
+
+        Card(pad = 14) {
+            StepRow(3, "Turn on the Sibau button", "In Accessibility, find Sibau (Xiaomi: Downloaded apps › Sibau button) and switch it on.", a11y,
+                if (a11y) null else "Open") { a.openAccessibility() }
+            if (!a11y) {
+                Spacer(Modifier.height(8.dp))
+                Text("Greyed out or says \"Restricted setting\"? Tap below, then ⋮ (top right) › Allow restricted settings, then try again.",
+                    fontSize = 12.sp, color = MUTED, lineHeight = 17.sp)
+                Spacer(Modifier.height(6.dp))
+                Chip("Open App info", onClick = { a.openAppInfo() })
+            }
+        }
+
+        Card(pad = 14) {
+            StepRow(4, "Keep it running", "Xiaomi closes apps to save battery. Set battery to \"No restrictions\" and turn on Autostart.", battery,
+                if (battery) null else "Battery") { a.askBattery() }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip("Autostart", onClick = { a.openAutostart() })
+                Chip("Lock screen permission", onClick = { a.openXiaomiPermissions() })
+            }
+            Spacer(Modifier.height(6.dp))
+            Text("For the lock screen on Xiaomi: Other permissions › Show on Lock screen › Allow.", fontSize = 12.sp, color = MUTED, lineHeight = 17.sp)
+        }
+
+        Spacer(Modifier.height(4.dp))
+        BigButton(if (mic && modelsReady && a11y) "Start Sibau" else "Finish the steps above", enabled = mic && modelsReady && a11y) { onDone() }
+        Text("Everything runs on your phone. The internet is only used to download the two models once.",
+            fontSize = 12.sp, color = MUTED, modifier = Modifier.padding(bottom = 12.dp))
+    }
+}
+
+@Composable
+fun Step(n: Int, title: String, sub: String, done: Boolean, onClick: () -> Unit) =
+    Card(pad = 14) { StepRow(n, title, sub, done, if (done) null else "Allow", onClick) }
+
+@Composable
+fun StepRow(n: Int, title: String, sub: String, done: Boolean, action: String?, onClick: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(30.dp).clip(CircleShape).background(if (done) OK_SOFT else ACC_SOFT), contentAlignment = Alignment.Center) {
+            Text(if (done) "✓" else "$n", color = if (done) OK else ACC, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = INK)
+            Text(sub, fontSize = 12.sp, color = MUTED, lineHeight = 16.sp)
+        }
+        if (action != null) Chip(action, INK, Color.White, onClick)
+    }
+}
+
+// ---------------- notes ----------------
+
+private fun dayLabel(t: Long): String {
+    val c = Calendar.getInstance(); val n = Calendar.getInstance(); c.timeInMillis = t
+    val sameDay = { a: Calendar, b: Calendar -> a.get(Calendar.YEAR) == b.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR) }
+    val d = SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(Date(t))
+    if (sameDay(c, n)) return "Today · $d"
+    n.add(Calendar.DAY_OF_YEAR, -1)
+    if (sameDay(c, n)) return "Yesterday · $d"
+    return SimpleDateFormat("EEEE d MMM yyyy", Locale.getDefault()).format(Date(t))
+}
+private fun time(t: Long) = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(t))
+private fun dur(ms: Long) = "%d:%02d".format(ms / 60000, (ms / 1000) % 60)
+
+@Composable
+fun NotesScreen(onOpen: (Long) -> Unit) {
+    val notes by Store.notes.collectAsState()
+    var q by remember { mutableStateOf("") }
+    val shown = notes.filter { q.isBlank() || it.title.contains(q, true) || it.text.contains(q, true) }
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(vertical = 12.dp)) {
+        item { H1("Notes", "${notes.size} note${if (notes.size == 1) "" else "s"} · all on this phone") }
+        item {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SURF).border(1.dp, LINE, RoundedCornerShape(14.dp))
+                .padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("⌕  ", color = MUTED, fontSize = 16.sp)
+                Box(Modifier.weight(1f)) {
+                    if (q.isEmpty()) Text("Search what you said", color = MUTED, fontSize = 14.sp)
+                    BasicTextField(q, { q = it }, singleLine = true, textStyle = TextStyle(fontSize = 14.sp, color = INK),
+                        cursorBrush = SolidColor(ACC), modifier = Modifier.fillMaxWidth())
+                }
+            }
+        }
+        if (notes.isEmpty()) item {
+            Card {
+                Text("No notes yet", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = INK)
+                Spacer(Modifier.height(6.dp))
+                Text("Tap the floating Sibau button when no text box is selected, talk, then tap it again. Your note shows up here with a title and the date.\n\nIf a text box is selected (like YouTube search), Sibau types into it instead.",
+                    fontSize = 14.sp, color = MUTED, lineHeight = 20.sp)
+            }
+        }
+        var lastDay = ""
+        shown.forEach { n ->
+            val day = dayLabel(n.created)
+            if (day != lastDay) { lastDay = day; item(key = "d$day") { Text(day, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MUTED, modifier = Modifier.padding(top = 6.dp)) } }
+            item(key = n.id) {
+                Card(Modifier.clickable { onOpen(n.id) }, pad = 14) {
+                    Text(n.title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = INK)
+                    Spacer(Modifier.height(3.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${time(n.created)} · ${dur(n.durationMs)}", fontSize = 12.sp, color = MUTED)
+                        if (n.aiTitle) Text("  ✦ AI title", fontSize = 12.sp, color = GOLD)
+                    }
+                    Spacer(Modifier.height(5.dp))
+                    Text(n.text, fontSize = 14.sp, color = Color(0xFF3F3E45), maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 19.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun NoteScreen(id: Long, onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val note = remember(id) { Store.note(id) }
+    if (note == null) { LaunchedEffect(Unit) { onBack() }; return }
+    var title by remember { mutableStateOf(note.title) }
+    var text by remember { mutableStateOf(note.text) }
+    var naming by remember { mutableStateOf(false) }
+    var ai by remember { mutableStateOf(note.aiTitle) }
+    val scope = rememberCoroutineScope()
+    DisposableEffect(Unit) {
+        onDispose {
+            val cur = Store.note(id)
+            if (cur != null && (cur.title != title || cur.text != text || cur.aiTitle != ai))
+                Store.updateNote(cur.copy(title = title.ifBlank { "Untitled" }, text = text, aiTitle = ai))
+        }
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            RoundBtn("←") { onBack() }
+            Spacer(Modifier.weight(1f))
+            RoundBtn("⧉") { copy(ctx, text); Toast.makeText(ctx, "Copied", Toast.LENGTH_SHORT).show() }
+            Spacer(Modifier.width(8.dp))
+            RoundBtn("↗") {
+                ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_SUBJECT, title).putExtra(Intent.EXTRA_TEXT, text), "Share note"))
+            }
+            Spacer(Modifier.width(8.dp))
+            RoundBtn("🗑") { Store.deleteNote(id); onBack() }
+        }
+        BasicTextField(title, { title = it; ai = false }, textStyle = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Bold, color = INK, lineHeight = 32.sp),
+            cursorBrush = SolidColor(ACC), modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Chip(SimpleDateFormat("EEE d MMM · h:mm a", Locale.getDefault()).format(Date(note.created)), SURF)
+            Chip(dur(note.durationMs), SURF)
+            Chip(if (naming) "Naming…" else "✦ New title", ACC_SOFT, ACC) {
+                if (!naming) { naming = true; scope.launch { title = Controller.retitle(text); ai = true; naming = false } }
+            }
+        }
+        Card(pad = 18) {
+            BasicTextField(text, { text = it }, textStyle = TextStyle(fontSize = 16.sp, color = INK, lineHeight = 24.sp),
+                cursorBrush = SolidColor(ACC), modifier = Modifier.fillMaxWidth())
+        }
+        BigButton("Copy text") { copy(ctx, text); Toast.makeText(ctx, "Copied", Toast.LENGTH_SHORT).show() }
+    }
+}
+
+private fun copy(ctx: android.content.Context, t: String) =
+    ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Sibau", t))
+
+@Composable fun RoundBtn(g: String, onClick: () -> Unit) =
+    Box(Modifier.size(40.dp).clip(CircleShape).background(SURF).border(1.dp, LINE, CircleShape).clickable { onClick() }, contentAlignment = Alignment.Center) {
+        Text(g, fontSize = 17.sp, color = INK)
+    }
+
+// ---------------- words ----------------
+
+@Composable
+fun WordsScreen() {
+    val words by Store.words.collectAsState()
+    var heard by remember { mutableStateOf("") }
+    var out by remember { mutableStateOf("") }
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(vertical = 12.dp)) {
+        item { H1("Words", "Names Parakeet should always get right") }
+        item {
+            Card(pad = 14) {
+                Text("Add a fix", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = INK)
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(heard, { heard = it }, label = { Text("What it writes (e.g. jon doe)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(out, { out = it }, label = { Text("What it should be (e.g. John Doe)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(10.dp))
+                BigButton("Add", enabled = heard.isNotBlank() && out.isNotBlank()) {
+                    Store.setWords(words.filter { it.first != heard.trim() } + (heard.trim() to out.trim())); heard = ""; out = ""
+                }
+            }
+        }
+        if (words.isNotEmpty()) item {
+            Card(pad = 4) {
+                words.forEachIndexed { i, (h, o) ->
+                    if (i > 0) Divider()
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(h, fontSize = 14.sp, color = MUTED, modifier = Modifier.width(110.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("›  ", color = MUTED)
+                        Text(o, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = INK, modifier = Modifier.weight(1f))
+                        Text("✕", color = MUTED, modifier = Modifier.clip(CircleShape).clickable { Store.setWords(words.filterIndexed { j, _ -> j != i }) }.padding(6.dp))
+                    }
+                }
+            }
+        }
+        item { Text("Fixes apply to typed text and to notes.", fontSize = 12.sp, color = MUTED) }
+    }
+}
+
+// ---------------- settings ----------------
+
+@Composable
+fun SettingsScreen(a: MainActivity, onSetup: () -> Unit) {
+    val v by Store.settingsVersion.collectAsState()
+    val tick by a.resumeTick
+    val ready = remember(tick, v) { Models.parakeetReady(a) to Models.gemmaReady(a) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp)) {
+        H1("Settings")
+        key(v) {
+            SectionLabel("Button")
+            Card(pad = 4) {
+                ToggleRow("Show the button", null, Store.showButton) { Store.showButton = it }
+                Divider()
+                ChoiceRow("Size", listOf("Small", "Medium", "Large"), Store.buttonSize) { Store.buttonSize = it }
+                Divider()
+                ChoiceRow("See-through when idle", listOf("50%", "70%", "90%"), listOf(50, 70, 90).indexOf(Store.idleOpacity).coerceAtLeast(0)) {
+                    Store.idleOpacity = listOf(50, 70, 90)[it]
+                }
+                Divider()
+                ToggleRow("Haptic tap", null, Store.haptics) { Store.haptics = it }
+            }
+            SectionLabel("Typing")
+            Card(pad = 4) {
+                ToggleRow("Type into the selected box", "Off = always save as a note", Store.typeIntoBox) { Store.typeIntoBox = it }
+                Divider()
+                ToggleRow("Tidy the text", "Remove um, uh and repeats", Store.tidy) { Store.tidy = it }
+            }
+        }
+        SectionLabel("Models")
+        Card(pad = 4) {
+            InfoRow("Parakeet TDT 0.6B v3", "Speech to text · 670 MB · on-device", if (ready.first) "Ready" else "Missing")
+            Divider()
+            InfoRow("Title AI", "Gemma 3 270M · 323 MB · on-device", if (ready.second) "Ready" else "Missing")
+        }
+        if (!ready.first || !ready.second) {
+            Spacer(Modifier.height(10.dp)); BigButton("Download models") { Models.download(a); onSetup() }
+        }
+        SectionLabel("Help")
+        Card(pad = 4) {
+            InfoRow("Run setup again", "Microphone, button, Xiaomi battery and lock screen", "›", onClick = onSetup)
+        }
+        Text("Sibau 1.0 · open source · audio is never saved and nothing leaves this phone.",
+            fontSize = 12.sp, color = MUTED, modifier = Modifier.padding(vertical = 16.dp))
+    }
+}
+
+@Composable
+fun ToggleRow(label: String, sub: String?, value: Boolean, onChange: (Boolean) -> Unit) =
+    Row(Modifier.fillMaxWidth().clickable { onChange(!value) }.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = INK)
+            if (sub != null) Text(sub, fontSize = 12.sp, color = MUTED)
+        }
+        Switch(value, onChange, colors = SwitchDefaults.colors(checkedTrackColor = INK, checkedThumbColor = Color.White, uncheckedTrackColor = LINE, uncheckedBorderColor = LINE))
+    }
+
+@Composable
+fun ChoiceRow(label: String, options: List<String>, sel: Int, onSel: (Int) -> Unit) =
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = INK)
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFE9E6DF)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            options.forEachIndexed { i, o ->
+                Box(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(if (i == sel) SURF else Color.Transparent).clickable { onSel(i) }.padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center) {
+                    Text(o, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (i == sel) INK else MUTED)
+                }
+            }
+        }
+    }
+
+@Composable
+fun InfoRow(label: String, sub: String, value: String, onClick: (() -> Unit)? = null) =
+    Row(Modifier.fillMaxWidth().let { if (onClick != null) it.clickable { onClick() } else it }.padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = INK)
+            Text(sub, fontSize = 12.sp, color = MUTED)
+        }
+        Text(value, fontSize = 13.sp, color = if (value == "Missing") ACC else MUTED)
+    }

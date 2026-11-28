@@ -1,0 +1,253 @@
+package app.sibau
+
+import android.accessibilityservice.AccessibilityService
+import android.animation.ValueAnimator
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.PixelFormat
+import android.os.Build
+import android.os.Bundle
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Toast
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlin.math.hypot
+
+/**
+ * Draws the floating button over every app (and the lock screen) and types into the selected text box.
+ * It only ever looks at the text box that has the cursor.
+ */
+class SibauAccessibility : AccessibilityService() {
+
+    class Target(val node: AccessibilityNodeInfo, val label: String)
+
+    private lateinit var wm: WindowManager
+    private var button: ButtonView? = null
+    private var capsule: CapsuleView? = null
+    private val bp = overlayParams()
+    private val cp = overlayParams()
+    private val scope = MainScope()
+
+    private fun overlayParams() = WindowManager.LayoutParams(
+        0, 0, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+        PixelFormat.TRANSLUCENT,
+    ).apply { gravity = Gravity.TOP or Gravity.START }
+
+    override fun onServiceConnected() {
+        instance = this
+        wm = getSystemService(WindowManager::class.java)
+        scope.launch { Store.settingsVersion.collect { refreshButton() } }
+        scope.launch { Controller.state.collect { render(it) } }
+        scope.launch { Controller.levels.collect { capsule?.let { c -> c.levels = it; c.invalidate() } } }
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+    override fun onInterrupt() {}
+
+    override fun onDestroy() {
+        removeViews(); instance = null; scope.cancel(); super.onDestroy()
+    }
+
+    private fun dp(v: Float) = v * resources.displayMetrics.density
+    private fun screenW() = if (Build.VERSION.SDK_INT >= 30) wm.currentWindowMetrics.bounds.width() else resources.displayMetrics.widthPixels
+    private fun screenH() = if (Build.VERSION.SDK_INT >= 30) wm.currentWindowMetrics.bounds.height() else resources.displayMetrics.heightPixels
+    private fun size() = dp(listOf(48f, 58f, 68f)[Store.buttonSize.coerceIn(0, 2)]).toInt()
+
+    private fun removeViews() {
+        button?.let { try { wm.removeView(it) } catch (_: Exception) {} }; button = null
+        capsule?.let { try { wm.removeView(it) } catch (_: Exception) {} }; capsule = null
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun refreshButton() {
+        if (!Store.showButton) { removeViews(); return }
+        val s = size()
+        bp.width = s; bp.height = s
+        if (button == null) {
+            bp.x = if (Store.buttonX >= 0) Store.buttonX.coerceIn(0, screenW() - s) else screenW() - s
+            bp.y = if (Store.buttonY >= 0) Store.buttonY.coerceIn(0, screenH() - s) else (screenH() * 0.38f).toInt()
+            val b = ButtonView(this)
+            b.setOnTouchListener(Touch())
+            wm.addView(b, bp); button = b
+            val c = CapsuleView(this)
+            cp.width = dp(240f).toInt(); cp.height = dp(52f).toInt()
+            c.visibility = View.GONE
+            c.setOnClickListener {
+                when (val st = Controller.state.value) {
+                    is BState.Typed -> Controller.undoTyping()
+                    is BState.Saved -> { Controller.dismiss(); Controller.openApp(st.noteId) }
+                    is BState.Listening -> Controller.toggle()
+                    else -> Controller.dismiss()
+                }
+            }
+            wm.addView(c, cp); capsule = c
+        } else {
+            wm.updateViewLayout(button, bp)
+        }
+        render(Controller.state.value)
+    }
+
+    private fun render(s: BState) {
+        val b = button ?: return
+        b.state = s
+        b.alpha = if (s is BState.Idle) Store.idleOpacity / 100f else 1f
+        b.invalidate()
+        val c = capsule ?: return
+        if (s is BState.Idle) { c.visibility = View.GONE; return }
+        c.state = s
+        placeCapsule()
+        c.visibility = View.VISIBLE
+        c.invalidate()
+    }
+
+    private fun placeCapsule() {
+        val c = capsule ?: return
+        val s = size()
+        val gap = dp(8f).toInt()
+        cp.x = if (bp.x + s / 2 > screenW() / 2) bp.x - cp.width - gap else bp.x + s + gap
+        cp.x = cp.x.coerceIn(0, maxOf(0, screenW() - cp.width))
+        cp.y = bp.y + (s - cp.height) / 2
+        c.rightSide = bp.x + s / 2 > screenW() / 2
+        try { wm.updateViewLayout(c, cp) } catch (_: Exception) {}
+    }
+
+    private inner class Touch : View.OnTouchListener {
+        private var downX = 0f; private var downY = 0f; private var startX = 0; private var startY = 0
+        private var dragging = false; private var longPressed = false
+        private val slop = ViewConfiguration.get(this@SibauAccessibility).scaledTouchSlop * 1.5f
+        private val longPress = Runnable {
+            if (!dragging) {
+                longPressed = true
+                if (Store.haptics) button?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                Controller.openApp()
+            }
+        }
+
+        override fun onTouch(v: View, e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = e.rawX; downY = e.rawY; startX = bp.x; startY = bp.y
+                    dragging = false; longPressed = false
+                    v.postDelayed(longPress, 550)
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = e.rawX - downX; val dy = e.rawY - downY
+                    if (!dragging && hypot(dx, dy) > slop) { dragging = true; v.removeCallbacks(longPress) }
+                    if (dragging) {
+                        bp.x = (startX + dx).toInt(); bp.y = (startY + dy).toInt().coerceIn(0, screenH() - bp.height)
+                        wm.updateViewLayout(v, bp); placeCapsule()
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    v.removeCallbacks(longPress)
+                    if (dragging) {
+                        if (e.rawY > screenH() - dp(90f)) {
+                            Store.buttonY = startY
+                            Store.showButton = false
+                            Toast.makeText(this@SibauAccessibility, "Sibau button hidden. Open Sibau to show it again.", Toast.LENGTH_LONG).show()
+                        } else snap(v)
+                    } else if (!longPressed && e.actionMasked == MotionEvent.ACTION_UP) {
+                        if (Store.haptics) v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                        Controller.toggle()
+                    }
+                }
+            }
+            return true
+        }
+
+        private fun snap(v: View) {
+            val s = bp.width
+            val endX = if (bp.x + s / 2 < screenW() / 2) 0 else screenW() - s
+            ValueAnimator.ofInt(bp.x, endX).apply {
+                duration = 180
+                addUpdateListener {
+                    bp.x = it.animatedValue as Int
+                    try { wm.updateViewLayout(v, bp) } catch (_: Exception) {}
+                    placeCapsule()
+                }
+                start()
+            }
+            Store.buttonX = endX; Store.buttonY = bp.y
+        }
+    }
+
+    // ---------------- typing into other apps ----------------
+
+    fun captureTarget(): Target? = try {
+        val node = findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        if (node == null || !node.isEditable || node.isPassword) null
+        else {
+            val hint = (if (Build.VERSION.SDK_INT >= 26) node.hintText?.toString() else null).orEmpty()
+            val id = node.viewIdResourceName.orEmpty()
+            val label = when {
+                hint.contains("search", true) || id.contains("search", true) -> "Search box"
+                else -> appLabel(node.packageName?.toString())
+            }
+            Target(node, label)
+        }
+    } catch (e: Exception) { null }
+
+    fun stillValid(t: Target): Boolean = try { t.node.refresh() && t.node.isEditable && t.node.isFocused } catch (e: Exception) { false }
+
+    private fun appLabel(pkg: String?): String = try {
+        if (pkg == null) "text box" else packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
+    } catch (e: Exception) { "text box" }
+
+    /** Inserts at the cursor. Returns an undo action, or null if the box refused the text. */
+    fun insert(t: Target, text: String): (() -> Unit)? {
+        val node = t.node
+        try { node.refresh() } catch (_: Exception) {}
+        val showingHint = Build.VERSION.SDK_INT >= 26 && node.isShowingHintText
+        val cur = if (showingHint) "" else node.text?.toString().orEmpty()
+        var s = node.textSelectionStart; var e = node.textSelectionEnd
+        if (s < 0 || s > cur.length) s = cur.length
+        if (e < s || e > cur.length) e = s
+        val before = cur.substring(0, s); val after = cur.substring(e)
+        var ins = text
+        val prev = before.trimEnd()
+        if (prev.isNotEmpty() && prev.last() !in ".!?\n" && !ins.startsWith("I ") && !ins.startsWith("I'") && ins.length > 1 && ins[1].isLowerCase())
+            ins = ins[0].lowercaseChar() + ins.substring(1)
+        if (!node.isMultiLine && cur.isBlank() && ins.endsWith(".") && ins.count { it == '.' } == 1) ins = ins.dropLast(1)
+        if (before.isNotEmpty() && !before.last().isWhitespace()) ins = " $ins"
+        if (after.isNotEmpty() && !after.first().isWhitespace() && after.first() !in ".,!?") ins = "$ins "
+        val ok = setText(node, before + ins + after)
+        if (!ok) return null
+        val pos = before.length + ins.length
+        setSelection(node, pos)
+        return {
+            try { node.refresh(); setText(node, cur); setSelection(node, s) } catch (_: Exception) {}
+        }
+    }
+
+    private fun setText(node: AccessibilityNodeInfo, value: String): Boolean = node.performAction(
+        AccessibilityNodeInfo.ACTION_SET_TEXT,
+        Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value) })
+
+    private fun setSelection(node: AccessibilityNodeInfo, pos: Int) {
+        node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply {
+            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, pos)
+            putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, pos)
+        })
+    }
+
+    companion object {
+        @Volatile var instance: SibauAccessibility? = null
+        fun isEnabled(ctx: Context): Boolean {
+            if (instance != null) return true
+            val list = android.provider.Settings.Secure.getString(ctx.contentResolver,
+                android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
+            return list.contains(ctx.packageName + "/" + SibauAccessibility::class.java.name) ||
+                list.contains(ctx.packageName + "/.SibauAccessibility")
+        }
+    }
+}

@@ -1,0 +1,3 @@
+<resources>
+    <string name="a11y_desc">Shows the floating Sibau button over your apps. When you talk, Sibau types your words into the text box you are in, or saves them as a note if no box is selected. It only reads the selected text box, and everything stays on your phone.</string>
+</resources>
