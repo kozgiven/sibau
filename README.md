@@ -4,8 +4,8 @@
 
 # Sibau
 
-**One floating button. Talk anywhere.**<br>
-Offline voice typing and voice notes for Android.
+**A free, local Wispr Flow alternative for Android.**<br>
+One floating button: talk and it types for you, or saves a note. Offline.
 
 [![Version](https://img.shields.io/github/v/release/kozgiven/sibau?style=for-the-badge&label=version&color=0B6BCB)](https://github.com/kozgiven/sibau/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/kozgiven/sibau/total?style=for-the-badge&color=1F9D63)](https://github.com/kozgiven/sibau/releases)
