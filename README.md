@@ -5,6 +5,8 @@
 # Sibau
 
 **A free, local Wispr Flow alternative for Android.**<br>
+**The fastest speech-to-text, built with [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR).**<br>
+<sub>TinyASR's own test: about 48× faster than real time on a Galaxy Z Fold7.</sub><br>
 One floating button: talk and it types as you speak, or saves a note. 46 languages, offline.
 
 [![Version](https://img.shields.io/github/v/release/kozgiven/sibau?style=for-the-badge&label=version&color=0B6BCB)](https://github.com/kozgiven/sibau/releases/latest)
