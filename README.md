@@ -15,6 +15,7 @@ One floating button: talk and it types as you speak, or saves a note. 46 languag
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-141417?style=for-the-badge)](LICENSE)
 
 <a href="https://github.com/kozgiven/sibau/releases/latest"><img src="https://img.shields.io/badge/Download_APK-GitHub-181717?style=for-the-badge&logo=github&logoColor=white" alt="Download the APK from GitHub" height="44"></a>
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/kozgiven/sibau"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="44"></a>
 <!-- ORION BADGE: after Sibau is listed, open it in Orion Store (Developer Mode), copy the "Markdown Badge"
      under Developer Deep Links, and paste it on the line below. -->
 
