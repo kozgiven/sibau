@@ -45,6 +45,8 @@ object Store {
     var typeIntoBox: Boolean get() = b("typeIntoBox", true); set(v) = setB("typeIntoBox", v)
     var tidy: Boolean get() = b("tidy", true); set(v) = setB("tidy", v)
     var setupDone: Boolean get() = b("setupDone", false); set(v) = setB("setupDone", v)
+    /** The language spoken to Sibau, a code from Models.languages. */
+    var language: String get() = prefs.getString("language", "en") ?: "en"; set(v) { prefs.edit().putString("language", v).apply(); settingsVersion.value++ }
     /** 0 small, 1 medium, 2 large */
     var buttonSize: Int get() = prefs.getInt("buttonSize", 1); set(v) { prefs.edit().putInt("buttonSize", v).apply(); settingsVersion.value++ }
     /** idle opacity percent */

@@ -13,3 +13,6 @@ keystore.properties
 # private planning + design drafts (contain personal examples)
 PLAN.md
 design/
+
+# built by native/build.sh
+native/build/

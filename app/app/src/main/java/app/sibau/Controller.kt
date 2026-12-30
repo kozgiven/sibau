@@ -12,8 +12,8 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import app.sibau.engine.GemmaTitler
 import app.sibau.engine.GemmaTokenizer
-import app.sibau.engine.Parakeet
 import app.sibau.engine.Tidy
+import app.sibau.engine.TinyAsr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -43,7 +43,8 @@ object Controller {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val engine = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
-    private var parakeet: Parakeet? = null
+    private var asr: TinyAsr? = null
+    private var asrPack = ""
     private var tokenizer: GemmaTokenizer? = null
     private var recorder: Recorder? = null
     private var target: SibauAccessibility.Target? = null
@@ -64,7 +65,7 @@ object Controller {
 
     private fun start(fromArm: Boolean) {
         resetJob?.cancel()
-        if (!Models.parakeetReady(app)) { fail("Models not downloaded yet. Open Sibau to finish setup."); openApp(); return }
+        if (!Models.speechReady(app)) { fail("Speech model not downloaded yet. Open Sibau to finish setup."); openApp(); return }
         if (app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             fail("Sibau needs the microphone. Open Sibau to allow it."); openApp(); return
         }
@@ -80,7 +81,7 @@ object Controller {
         recorder = r
         startedAt = System.currentTimeMillis()
         state.value = BState.Listening(startedAt)
-        scope.launch(engine) { try { ensureParakeet() } catch (_: Throwable) {} }   // warm up while you talk
+        scope.launch(engine) { try { ensureAsr() } catch (_: Throwable) {} }   // warm up while you talk
     }
 
     private fun stop() {
@@ -94,7 +95,7 @@ object Controller {
                 if (samples.size < 8000) { fail("Too short. Tap, talk, then tap again."); return@launch }
                 var peak = 0f; for (s in samples) { val a = if (s < 0) -s else s; if (a > peak) peak = a }
                 if (peak < 0.002f) { fail("Heard only silence. Open Sibau once, then try again."); MicService.running = false; return@launch }
-                val raw = withContext(engine) { val p = ensureParakeet(); Parakeet.chunks(samples).joinToString(" ") { p.transcribe(it) }.trim() }
+                val raw = withContext(engine) { ensureAsr().transcribe(samples, Models.language().code) }
                 scheduleRelease()
                 if (raw.isBlank()) { fail("Didn't catch that. Try again a bit closer."); return@launch }
                 val text = Tidy.apply(raw, Store.tidy, Store.words.value)
@@ -113,8 +114,8 @@ object Controller {
                     copy(text); copied = true
                 }
                 state.value = BState.Working("Naming your note…")
-                // free Parakeet first so both models are never in memory together
-                val (title, ai) = withContext(engine) { parakeet?.close(); parakeet = null; makeTitle(text) }
+                // free the speech model first so both models are never in memory together
+                val (title, ai) = withContext(engine) { closeAsr(); makeTitle(text) }
                 val note = Note(System.currentTimeMillis(), title, text, startedAt, duration, ai)
                 Store.addNote(note)
                 state.value = BState.Saved(note.id, title, copied)
@@ -146,18 +147,22 @@ object Controller {
         }
     }
 
-    private fun ensureParakeet(): Parakeet = parakeet ?: Parakeet(
-        app.assets.open("nemo128.onnx").readBytes(),
-        Models.encoder(app), Models.decoder(app),
-        app.assets.open("vocab.txt").bufferedReader().readLines(),
-    ).also { parakeet = it }
+    /** Only used on the engine thread. */
+    private fun ensureAsr(): TinyAsr {
+        val l = Models.language()
+        asr?.let { if (asrPack == l.pack) return it }
+        closeAsr()
+        return TinyAsr(Models.speechModel(app, l), Models.voiceDetector(app)).also { asr = it; asrPack = l.pack }
+    }
 
-    /** Free ~1 GB of memory when Sibau hasn't been used for 3 minutes. */
+    private fun closeAsr() { asr?.close(); asr = null }
+
+    /** Free the models' memory when Sibau hasn't been used for 3 minutes. */
     private fun scheduleRelease() {
         releaseJob?.cancel()
         releaseJob = scope.launch {
             delay(180_000)
-            withContext(engine) { parakeet?.close(); parakeet = null; tokenizer = null }
+            withContext(engine) { closeAsr(); tokenizer = null }
         }
     }
 

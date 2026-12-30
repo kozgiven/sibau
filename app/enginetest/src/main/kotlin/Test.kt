@@ -16,20 +16,19 @@ fun readWav16k(f: File): FloatArray {
 
 fun main() {
     val assets = File("../app/src/main/assets")
-    val m = File(System.getenv("PARAKEET_DIR"))
     val tok = GemmaTokenizer(File(assets, "gemma_tok.bin").inputStream())
     println("tok: " + tok.encode("Hello world, café 🙂").joinToString(","))
     val t0 = System.currentTimeMillis()
-    val p = Parakeet(File(assets, "nemo128.onnx").readBytes(), File(m, "encoder-model.int8.onnx"), File(m, "decoder_joint-model.int8.onnx"), File(assets, "vocab.txt").readLines())
-    println("parakeet load ${System.currentTimeMillis() - t0} ms")
+    val asr = TinyAsr(File(System.getenv("ASR") ?: "$assets/asr/en-es-it-pt.tzfz").inputStream(), File(assets, "asr/silero_vad.onnxz").inputStream())
+    println("speech model load ${System.currentTimeMillis() - t0} ms")
     val wav = readWav16k(File(System.getenv("WAV")))
     val t1 = System.currentTimeMillis()
-    val text = Parakeet.chunks(wav).joinToString(" ") { p.transcribe(it) }
+    val text = asr.transcribe(wav, System.getenv("LANG_CODE") ?: "en")
     println("transcribe ${wav.size / 16000.0}s audio in ${System.currentTimeMillis() - t1} ms")
     println("RAW: $text")
     val tidy = Tidy.apply(text, true, listOf("jon" to "John"))
     println("TIDY: $tidy")
-    p.close()
+    asr.close()
     val g = GemmaTitler(File(System.getenv("GEMMA")), tok)
     for (n in listOf(tidy, "Um so remind me to buy milk, eggs and bread on the way home and call mum about Sunday lunch.")) {
         val t2 = System.currentTimeMillis(); println("TITLE: ${g.title(n)}  (${System.currentTimeMillis() - t2} ms)")

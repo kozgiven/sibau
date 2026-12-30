@@ -130,7 +130,7 @@ fun SetupScreen(a: MainActivity, onDone: () -> Unit) {
         Step(1, "Microphone", "So Sibau can hear you", mic) { a.askMic() }
 
         Card(pad = 14) {
-            StepRow(2, "Download the models", "Parakeet (speech) + Gemma (titles), %d MB once. Use Wi-Fi.".format(Models.totalBytes / 1_000_000), modelsReady,
+            StepRow(2, "Download the title model", "Gemma writes note titles, %d MB once. Speech to text is already inside. Use Wi-Fi.".format(Models.totalBytes() / 1_000_000), modelsReady,
                 if (modelsReady) null else if (progress.running) null else if (progress.failed) "Retry" else "Download") { Models.download(a) }
             if (!modelsReady && (progress.running || progress.done > 0)) {
                 Spacer(Modifier.height(10.dp))
@@ -168,7 +168,7 @@ fun SetupScreen(a: MainActivity, onDone: () -> Unit) {
 
         Spacer(Modifier.height(4.dp))
         BigButton(if (mic && modelsReady && a11y) "Start Sibau" else "Finish the steps above", enabled = mic && modelsReady && a11y) { onDone() }
-        Text("Everything runs on your phone. The internet is only used to download the two models once.",
+        Text("Everything runs on your phone. The internet is only used to download models.",
             fontSize = 12.sp, color = MUTED, modifier = Modifier.padding(bottom = 12.dp))
     }
 }
@@ -317,7 +317,7 @@ fun WordsScreen() {
     var out by remember { mutableStateOf("") }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
         contentPadding = PaddingValues(vertical = 12.dp)) {
-        item { H1("Words", "Names Parakeet should always get right") }
+        item { H1("Words", "Names Sibau should always get right") }
         item {
             Card(pad = 14) {
                 Text("Add a fix", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = INK)
@@ -353,7 +353,7 @@ fun WordsScreen() {
 fun SettingsScreen(a: MainActivity, onSetup: () -> Unit) {
     val v by Store.settingsVersion.collectAsState()
     val tick by a.resumeTick
-    val ready = remember(tick, v) { Models.parakeetReady(a) to Models.gemmaReady(a) }
+    val ready = remember(tick, v) { Models.speechReady(a) to Models.gemmaReady(a) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp)) {
         H1("Settings")
         key(v) {
@@ -369,6 +369,8 @@ fun SettingsScreen(a: MainActivity, onSetup: () -> Unit) {
                 Divider()
                 ToggleRow("Haptic tap", null, Store.haptics) { Store.haptics = it }
             }
+            SectionLabel("Speech")
+            Card(pad = 4) { LanguageRows() }
             SectionLabel("Typing")
             Card(pad = 4) {
                 ToggleRow("Type into the selected box", "Off = always save as a note", Store.typeIntoBox) { Store.typeIntoBox = it }
@@ -378,7 +380,7 @@ fun SettingsScreen(a: MainActivity, onSetup: () -> Unit) {
         }
         SectionLabel("Models")
         Card(pad = 4) {
-            InfoRow("Parakeet TDT 0.6B v3", "Speech to text · 670 MB · on-device", if (ready.first) "Ready" else "Missing")
+            InfoRow("TinyASR", "Speech to text · ${Models.language().size / 1_000_000} MB · on-device", if (ready.first) "Ready" else "Missing")
             Divider()
             InfoRow("Title AI", "Gemma 3 270M · 323 MB · on-device", if (ready.second) "Ready" else "Missing")
         }
@@ -389,8 +391,20 @@ fun SettingsScreen(a: MainActivity, onSetup: () -> Unit) {
         Card(pad = 4) {
             InfoRow("Run setup again", "Microphone, button, Xiaomi battery and lock screen", "›", onClick = onSetup)
         }
-        Text("Sibau 1.2 · open source · audio is never saved and nothing leaves this phone.",
+        Text("Sibau 2.0 · open source · audio is never saved and nothing leaves this phone.",
             fontSize = 12.sp, color = MUTED, modifier = Modifier.padding(vertical = 16.dp))
+    }
+}
+
+@Composable
+fun LanguageRows() {
+    var open by remember { mutableStateOf(false) }
+    InfoRow("Language you speak", "One at a time", Models.language().name + if (open) "  ▴" else "  ▾") { open = !open }
+    if (open) Models.languages.forEach { l ->
+        Divider()
+        InfoRow(l.name, if (l.code == Store.language) "Selected" else "", if (l.code == Store.language) "✓" else "") {
+            Store.language = l.code; open = false
+        }
     }
 }
 
@@ -425,7 +439,7 @@ fun InfoRow(label: String, sub: String, value: String, onClick: (() -> Unit)? = 
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = INK)
-            Text(sub, fontSize = 12.sp, color = MUTED)
+            if (sub.isNotEmpty()) Text(sub, fontSize = 12.sp, color = MUTED)
         }
         Text(value, fontSize = 13.sp, color = if (value == "Missing") ACC else MUTED)
     }
