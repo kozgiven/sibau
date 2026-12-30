@@ -5,7 +5,7 @@
 # Sibau
 
 **A free, local Wispr Flow alternative for Android.**<br>
-One floating button: talk and it types for you, or saves a note. Offline.
+One floating button: talk and it types as you speak, or saves a note. 46 languages, offline.
 
 [![Version](https://img.shields.io/github/v/release/kozgiven/sibau?style=for-the-badge&label=version&color=0B6BCB)](https://github.com/kozgiven/sibau/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/kozgiven/sibau/total?style=for-the-badge&color=1F9D63)](https://github.com/kozgiven/sibau/releases)
@@ -16,7 +16,7 @@ One floating button: talk and it types for you, or saves a note. Offline.
 <!-- ORION BADGE: after Sibau is listed, open it in Orion Store (Developer Mode), copy the "Markdown Badge"
      under Developer Deep Links, and paste it on the line below. -->
 
-[Features](#features) · [Install](#install) · [How it works](#how-it-works) · [Build](#build)
+[Features](#features) · [Languages](#languages) · [Install](#install) · [How it works](#how-it-works) · [Build](#build)
 
 <br>
 
@@ -45,8 +45,35 @@ One floating button: talk and it types for you, or saves a note. Offline.
 | 💾 **Backup** | Save your notes to a file and restore them on another phone. |
 | 🔒 **Private** | No account, no cloud, and recordings are never saved. |
 | ✈️ **Works offline** | Internet is only used to download extra languages. |
-| 🌍 **46 languages** | Pick the one you speak in Settings. |
+| 🌍 **46 languages** | Speak [your own language](#languages); pick it in Settings. |
 | ✨ **Tidy text** | Removes "um" and repeated words, and fixes the names on your Words list. |
+
+## Languages
+
+**Speak your own language. You don't need to speak English.** Sibau takes down what you say in the language you pick; it does not translate. The app's menus are in English, so here is where to tap: **Settings ⚙ → Speech → Language you speak**, choose yours, and download it once (30–40 MB). English, Spanish, Italian and Portuguese are already inside.
+
+| | |
+|---|---|
+| Español | Habla y Sibau escribe. Elige tu idioma en **Settings ⚙ → Language you speak**. |
+| Português | Fale e o Sibau escreve. Escolha o seu idioma em **Settings ⚙ → Language you speak**. |
+| Français | Parlez, Sibau écrit. Choisissez votre langue dans **Settings ⚙ → Language you speak**. |
+| Deutsch | Sprich, und Sibau schreibt. Wähle deine Sprache unter **Settings ⚙ → Language you speak**. |
+| Bahasa Indonesia | Bicara, Sibau mengetik. Pilih bahasa Anda di **Settings ⚙ → Language you speak**. |
+| Tiếng Việt | Bạn nói, Sibau gõ chữ. Chọn ngôn ngữ tại **Settings ⚙ → Language you speak**. |
+| 中文 | 开口说话，Sibau 帮你打字。在 **Settings ⚙ → Language you speak** 中选择语言。 |
+| 日本語 | 話すだけで Sibau が文字にします。**Settings ⚙ → Language you speak** で言語を選んでください。 |
+| 한국어 | 말하면 Sibau가 받아 적습니다. **Settings ⚙ → Language you speak**에서 언어를 선택하세요. |
+| हिन्दी | बोलिए, Sibau टाइप करेगा। **Settings ⚙ → Language you speak** में अपनी भाषा चुनें। |
+| ไทย | พูดแล้ว Sibau พิมพ์ให้ เลือกภาษาของคุณที่ **Settings ⚙ → Language you speak** |
+| Русский | Говорите, а Sibau печатает. Выберите язык: **Settings ⚙ → Language you speak**. |
+| العربية | تكلّم و Sibau يكتب. اختر لغتك من **Settings ⚙ → Language you speak**. |
+
+<details>
+<summary>All 46 languages</summary>
+
+Arabic, Bengali, Bulgarian, Burmese, Cantonese, Chinese, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hebrew, Hindi, Hungarian, Indonesian, Italian, Japanese, Khmer, Korean, Lao, Latvian, Lithuanian, Malay, Norwegian, Persian, Polish, Portuguese, Romanian, Russian, Serbian, Slovak, Slovenian, Spanish, Swedish, Tamil, Telugu, Thai, Turkish, Ukrainian, Urdu, Vietnamese.
+
+</details>
 
 ## Install
 
