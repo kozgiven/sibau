@@ -48,6 +48,7 @@ object Controller {
     private var startedAt = 0L
     private var releaseJob: Job? = null
     private var resetJob: Job? = null
+    private var limitJob: Job? = null
     private var undo: (() -> Unit)? = null
 
     fun init(ctx: Context) { app = ctx.applicationContext }
@@ -78,12 +79,15 @@ object Controller {
         recorder = r
         startedAt = System.currentTimeMillis()
         state.value = BState.Listening(startedAt)
+        // a forgotten recording stops by itself, so nothing is silently thrown away past the limit
+        limitJob = scope.launch { delay(Recorder.MAX_MINUTES * 60_000L); stop() }
         scope.launch(engine) { try { ensureAsr() } catch (_: Throwable) {} }   // warm up while you talk
     }
 
     private fun stop() {
         val r = recorder ?: return
         recorder = null
+        limitJob?.cancel()
         val samples = r.stop()
         val duration = System.currentTimeMillis() - startedAt
         state.value = BState.Working("Writing it out…")
@@ -95,7 +99,7 @@ object Controller {
                 val raw = withContext(engine) { ensureAsr().transcribe(samples, Models.language().code) }
                 scheduleRelease()
                 if (raw.isBlank()) { fail("Didn't catch that. Try again a bit closer."); return@launch }
-                val text = Tidy.apply(raw, Store.tidy, Store.words.value)
+                val text = Tidy.apply(raw, Store.tidy, Store.words.value, Models.language().code)
 
                 val a11y = SibauAccessibility.instance
                 // Sibau's own boxes (like the name pop-up) are always typed into, even with typing into other apps off.
@@ -174,6 +178,7 @@ object Controller {
 
 /** 16 kHz mono recorder with a small level history for the waveform. */
 class Recorder {
+    companion object { const val MAX_MINUTES = 15 }
     private val sr = 16000
     private var rec: AudioRecord? = null
     private var thread: Thread? = null
@@ -192,7 +197,7 @@ class Recorder {
         thread = Thread {
             val tmp = ShortArray(800)
             val hist = FloatArray(18)
-            val maxSamples = sr * 60 * 15
+            val maxSamples = sr * 60 * MAX_MINUTES
             while (running) {
                 val n = r.read(tmp, 0, tmp.size)
                 if (n <= 0) continue

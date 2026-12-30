@@ -13,8 +13,8 @@ android {
         applicationId = "app.sibau"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "2.1"
+        versionCode = 7
+        versionName = "2.3"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
     // Release signing comes from keystore.properties (not in git). Without it, release builds are unsigned.
@@ -49,5 +49,6 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 }

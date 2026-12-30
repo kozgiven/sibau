@@ -42,7 +42,6 @@
             android:name=".NameNoteActivity"
             android:exported="false"
             android:excludeFromRecents="true"
-            android:showWhenLocked="true"
             android:taskAffinity="app.sibau.name"
             android:theme="@style/Theme.Sibau.Popup"
             android:windowSoftInputMode="stateVisible|adjustResize" />

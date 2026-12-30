@@ -30,6 +30,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -37,8 +39,8 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-val BG = Color(0xFFF4F2ED); val SURF = Color.White; val INK = Color(0xFF141417); val MUTED = Color(0xFF6E6C74)
-val LINE = Color(0xFFE5E2DB); val ACC = Color(0xFFFF5B2E); val ACC_SOFT = Color(0xFFFFE6DC)
+val BG = Color(0xFFF2F8FE); val SURF = Color.White; val INK = Color(0xFF0A1F33); val MUTED = Color(0xFF5A6B7D)
+val LINE = Color(0xFFDAE6F1); val ACC = Color(0xFF0B6BCB); val ACC_SOFT = Color(0xFFDFF1FF)
 val OK = Color(0xFF1F9D63); val OK_SOFT = Color(0xFFDDF3E7); val GOLD = Color(0xFFB87512)
 
 @Composable
@@ -47,7 +49,7 @@ fun SibauApp(a: MainActivity) {
         Surface(color = BG, modifier = Modifier.fillMaxSize().systemBarsPadding()) {
             var showSetup by remember { mutableStateOf(!Store.setupDone) }
             if (showSetup) SetupScreen(a) { a.finishSetup(); showSetup = false }
-            else if (a.openNote >= 0) NoteScreen(a.openNote) { a.openNote = -1 }
+            else if (a.openNote >= 0) key(a.openNote) { NoteScreen(a.openNote) { a.openNote = -1 } }
             else Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f)) {
                     when (a.tab) {
@@ -242,13 +244,28 @@ fun NoteScreen(id: Long, onBack: () -> Unit) {
     if (note == null) { LaunchedEffect(Unit) { onBack() }; return }
     var title by remember { mutableStateOf(note.title) }
     var text by remember { mutableStateOf(note.text) }
-    DisposableEffect(Unit) {
-        onDispose {
-            val cur = Store.note(id)
-            if (cur != null && (cur.title != title || cur.text != text))
-                Store.updateNote(cur.copy(title = title.ifBlank { "Untitled" }, text = text))
+    var confirmDelete by remember { mutableStateOf(false) }
+    // only what you changed here is written, so a name given in the pop-up isn't put back to the old one
+    var savedTitle by remember { mutableStateOf(note.title) }
+    var savedText by remember { mutableStateOf(note.text) }
+    val save = {
+        val cur = Store.note(id)
+        if (cur != null && (title != savedTitle || text != savedText)) {
+            Store.updateNote(cur.copy(
+                title = if (title != savedTitle) title.ifBlank { "Untitled" } else cur.title,
+                text = if (text != savedText) text else cur.text))
+            savedTitle = title; savedText = text
         }
     }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { save() }
+    DisposableEffect(Unit) { onDispose { save() } }
+    if (confirmDelete) AlertDialog(
+        onDismissRequest = { confirmDelete = false },
+        title = { Text("Delete this note?") },
+        text = { Text("It can't be brought back.") },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; Store.deleteNote(id); onBack() }) { Text("Delete", color = ACC) } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Keep") } },
+    )
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -261,7 +278,7 @@ fun NoteScreen(id: Long, onBack: () -> Unit) {
                     .putExtra(Intent.EXTRA_SUBJECT, title).putExtra(Intent.EXTRA_TEXT, text), "Share note"))
             }
             Spacer(Modifier.width(8.dp))
-            RoundBtn("🗑") { Store.deleteNote(id); onBack() }
+            RoundBtn("🗑") { confirmDelete = true }
         }
         BasicTextField(title, { title = it }, textStyle = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Bold, color = INK, lineHeight = 32.sp),
             cursorBrush = SolidColor(ACC), modifier = Modifier.fillMaxWidth())
@@ -385,7 +402,7 @@ fun SettingsScreen(a: MainActivity, onSetup: () -> Unit) {
         Card(pad = 4) {
             InfoRow("Run setup again", "Microphone, button, Xiaomi battery and lock screen", "›", onClick = onSetup)
         }
-        Text("Sibau 2.1 · open source · audio is never saved and nothing leaves this phone.",
+        Text("Sibau 2.3 · open source · audio is never saved and nothing leaves this phone.",
             fontSize = 12.sp, color = MUTED, modifier = Modifier.padding(vertical = 16.dp))
     }
 }
@@ -427,7 +444,7 @@ fun ChoiceRow(label: String, options: List<String>, sel: Int, onSel: (Int) -> Un
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
         Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = INK)
         Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFE9E6DF)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFFE4EEF8)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             options.forEachIndexed { i, o ->
                 Box(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(if (i == sel) SURF else Color.Transparent).clickable { onSel(i) }.padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center) {

@@ -73,7 +73,11 @@ object Store {
 
     private fun loadNotes(): List<Note> = try {
         if (!notesFile.exists()) emptyList() else parseNotes(JSONArray(notesFile.readText())).sortedByDescending { it.created }
-    } catch (e: Exception) { emptyList() }
+    } catch (e: Exception) {
+        // keep the unreadable file: the next new note would otherwise overwrite it
+        notesFile.renameTo(File(notesFile.parentFile, "notes.damaged-${System.currentTimeMillis()}.json"))
+        emptyList()
+    }
 
     @Synchronized private fun saveNotes(list: List<Note>) {
         val tmp = File(notesFile.parentFile, "notes.json.tmp")

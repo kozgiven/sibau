@@ -7,7 +7,7 @@
 **One floating button. Talk anywhere.**<br>
 Offline voice typing and voice notes for Android.
 
-[![Version](https://img.shields.io/github/v/release/kozgiven/sibau?style=for-the-badge&label=version&color=FF5B2E)](https://github.com/kozgiven/sibau/releases/latest)
+[![Version](https://img.shields.io/github/v/release/kozgiven/sibau?style=for-the-badge&label=version&color=0B6BCB)](https://github.com/kozgiven/sibau/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/kozgiven/sibau/total?style=for-the-badge&color=1F9D63)](https://github.com/kozgiven/sibau/releases)
 ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-141417?style=for-the-badge)](LICENSE)

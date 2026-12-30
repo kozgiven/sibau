@@ -15,7 +15,7 @@ object Models {
     data class Language(val code: String, val name: String, val pack: String, val size: Long)
 
     private const val BUNDLED = "en-es-it-pt"
-    private const val ASR_URL = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/"
+    private const val ASR_URL = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/"
 
     val languages = listOf(
         Language("en", "English", "en-es-it-pt", 32_201_841),

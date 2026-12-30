@@ -1,5 +1,6 @@
 package app.sibau
 
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -36,7 +38,7 @@ class NameNoteActivity : ComponentActivity() {
 
     @Composable
     private fun NameCard(note: Note) {
-        var name by remember { mutableStateOf("") }
+        var name by rememberSaveable { mutableStateOf("") }
         val focus = remember { FocusRequester() }
         LaunchedEffect(Unit) { focus.requestFocus() }
         val save = {
@@ -60,6 +62,8 @@ class NameNoteActivity : ComponentActivity() {
 
     companion object {
         fun launch(ctx: Context, noteId: Long) {
+            // not over the lock screen: the pop-up shows what you said
+            if (ctx.getSystemService(KeyguardManager::class.java).isKeyguardLocked) return
             try {
                 ctx.startActivity(Intent(ctx, NameNoteActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("note", noteId))

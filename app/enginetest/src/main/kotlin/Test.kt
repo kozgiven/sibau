@@ -31,5 +31,10 @@ fun main() {
     val items = listOf(NoteFormat.Item("Buy: milk/eggs?", "He said \"two\", then left.\nSecond line", 0), NoteFormat.Item("=1+1", "- a dash", 86_400_000))
     println("FILE: " + NoteFormat.fileName(items[0], 0))
     NoteFormat.names.forEachIndexed { i, n -> println("--- $n\n" + NoteFormat.all(items, i)) }
+    check(Tidy.apply("um so call 0 8 8 1 1 and measure 5 mm, I had had very very bad luck", true, emptyList()) ==
+        "So call 0 8 8 1 1 and measure 5 mm, I had had very very bad luck")
+    check(Tidy.apply("Eu quero um café", true, emptyList(), "pt") == "Eu quero um café")
+    check(Tidy.apply("Er kommt um acht", true, emptyList(), "de") == "Er kommt um acht")
+    println("TIDY CHECKS PASSED")
     println("TIDY TEST: " + Tidy.apply("um so yeah the the clips are uh ready, can you check them with jon", true, listOf("jon" to "John")))
 }

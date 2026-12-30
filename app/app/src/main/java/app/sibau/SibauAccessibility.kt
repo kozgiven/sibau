@@ -6,6 +6,7 @@ import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Bundle
@@ -53,6 +54,12 @@ class SibauAccessibility : AccessibilityService() {
         scope.launch { Store.settingsVersion.collect { refreshButton() } }
         scope.launch { Controller.state.collect { render(it) } }
         scope.launch { Controller.levels.collect { capsule?.let { c -> c.levels = it; c.invalidate() } } }
+    }
+
+    /** Rotating or folding changes the screen size: put the button back inside it. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (button != null) { removeViews(); refreshButton() }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
