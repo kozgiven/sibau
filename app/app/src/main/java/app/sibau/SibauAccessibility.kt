@@ -234,7 +234,7 @@ class SibauAccessibility : AccessibilityService() {
         var ins = text
         if (known || cur.isEmpty()) {
             val prev = before.trimEnd()
-            if (prev.isNotEmpty() && prev.last() !in ".!?\n" && !ins.startsWith("I ") && !ins.startsWith("I'") && ins.length > 1 && ins[1].isLowerCase())
+            if (prev.isNotEmpty() && prev.last() !in ".!?\n" && ins.takeWhile { it.isLetter() }.lowercase() in SENTENCE_STARTERS)
                 ins = ins[0].lowercaseChar() + ins.substring(1)
             if (!node.isMultiLine && cur.isBlank() && ins.endsWith(".") && ins.count { it == '.' } == 1) ins = ins.dropLast(1)
             if (before.isNotEmpty() && !before.last().isWhitespace()) ins = " $ins"
@@ -285,6 +285,11 @@ class SibauAccessibility : AccessibilityService() {
     }
 
     companion object {
+        /** Only these lose their capital mid-sentence: a name like "Paris" keeps it. */
+        private val SENTENCE_STARTERS = setOf("a", "an", "the", "and", "but", "or", "so", "because", "if", "then", "also", "it",
+            "this", "that", "these", "those", "we", "you", "they", "he", "she", "my", "your", "to", "for", "with", "in", "on",
+            "at", "of", "is", "are", "was", "be", "not", "no", "yes", "can", "will", "just", "maybe", "please", "when", "what",
+            "how", "why", "where", "who")
         @Volatile var instance: SibauAccessibility? = null
         fun isEnabled(ctx: Context): Boolean {
             if (instance != null) return true

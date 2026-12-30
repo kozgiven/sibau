@@ -86,11 +86,21 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        handle(intent)
+        if (savedInstanceState == null) handle(intent)
+        else {
+            openNote = savedInstanceState.getLong("openNote", -1L)
+            tab = savedInstanceState.getInt("tab")
+        }
         setContent {
             SibauApp(this)
             BackHandler(enabled = openNote >= 0) { openNote = -1 }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putLong("openNote", openNote)
+        outState.putInt("tab", tab)
     }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handle(intent) }

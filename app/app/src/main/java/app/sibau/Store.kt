@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 
 data class Note(
     val id: Long,
@@ -81,14 +82,14 @@ object Store {
 
     @Synchronized private fun saveNotes(list: List<Note>) {
         val tmp = File(notesFile.parentFile, "notes.json.tmp")
-        tmp.writeText(notesJson(list).toString())
-        tmp.renameTo(notesFile)
+        FileOutputStream(tmp).use { it.write(notesJson(list).toString().toByteArray()); it.fd.sync() }
+        check(tmp.renameTo(notesFile)) { "couldn't save the notes" }
         _notes.value = list.sortedByDescending { it.created }
     }
 
-    fun addNote(n: Note) = saveNotes(listOf(n) + _notes.value)
-    fun updateNote(n: Note) = saveNotes(_notes.value.map { if (it.id == n.id) n else it })
-    fun deleteNote(id: Long) = saveNotes(_notes.value.filter { it.id != id })
+    @Synchronized fun addNote(n: Note) = saveNotes(listOf(n) + _notes.value)
+    @Synchronized fun updateNote(n: Note) = saveNotes(_notes.value.map { if (it.id == n.id) n else it })
+    @Synchronized fun deleteNote(id: Long) = saveNotes(_notes.value.filter { it.id != id })
     fun note(id: Long) = _notes.value.firstOrNull { it.id == id }
 
     // ---- words ----
@@ -109,7 +110,7 @@ object Store {
         .toString()
 
     /** Adds what's in a backup without replacing anything already here. Returns how many notes were added. */
-    fun restore(json: String): Int {
+    @Synchronized fun restore(json: String): Int {
         val o = JSONObject(json)
         require(o.optString("app") == "sibau") { "not a Sibau backup" }
         val have = _notes.value.mapTo(HashSet()) { it.id }

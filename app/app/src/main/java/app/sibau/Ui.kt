@@ -46,7 +46,7 @@ val OK = Color(0xFF1F9D63); val OK_SOFT = Color(0xFFDDF3E7); val GOLD = Color(0x
 @Composable
 fun SibauApp(a: MainActivity) {
     MaterialTheme(colorScheme = lightColorScheme(primary = INK, background = BG, surface = SURF)) {
-        Surface(color = BG, modifier = Modifier.fillMaxSize().systemBarsPadding()) {
+        Surface(color = BG, modifier = Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
             var showSetup by remember { mutableStateOf(!Store.setupDone) }
             if (showSetup) SetupScreen(a) { a.finishSetup(); showSetup = false }
             else if (a.openNote >= 0) key(a.openNote) { NoteScreen(a.openNote) { a.openNote = -1 } }
@@ -125,7 +125,7 @@ fun SetupScreen(a: MainActivity, onDone: () -> Unit) {
             Text("sibau", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = INK)
         }
         Text("One button.\nTalk anywhere.", fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold, color = INK)
-        Text("Typing in a box? Sibau types what you say into it. Nothing selected? It saves a note and names it for you.",
+        Text("Typing in a box? Sibau types what you say into it. Nothing selected? It saves a note you can name.",
             fontSize = 14.sp, color = MUTED, lineHeight = 20.sp)
 
         Step(1, "Microphone", "So Sibau can hear you", mic) { a.askMic() }
@@ -402,7 +402,7 @@ fun SettingsScreen(a: MainActivity, onSetup: () -> Unit) {
         Card(pad = 4) {
             InfoRow("Run setup again", "Microphone, button, Xiaomi battery and lock screen", "›", onClick = onSetup)
         }
-        Text("Sibau 2.3 · open source · audio is never saved and nothing leaves this phone.",
+        Text("Sibau 2.4 · open source · audio is never saved and nothing leaves this phone.",
             fontSize = 12.sp, color = MUTED, modifier = Modifier.padding(vertical = 16.dp))
     }
 }

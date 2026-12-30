@@ -2,6 +2,7 @@ package app.sibau
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -118,7 +119,8 @@ object Controller {
                 }
                 val note = Note(System.currentTimeMillis(), Tidy.title(text), text, startedAt, duration)
                 Store.addNote(note)
-                state.value = BState.Saved(note.id, note.title, copied)
+                val locked = app.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+                state.value = BState.Saved(note.id, if (locked) "Unlock to read it" else note.title, copied)
                 resetLater(5000)
                 // the note is already safe; the pop-up only renames it
                 if (Store.askName) NameNoteActivity.launch(app, note.id)

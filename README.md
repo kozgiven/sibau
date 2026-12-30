@@ -20,7 +20,7 @@ Offline voice typing and voice notes for Android.
 
 <br>
 
-<img src="docs/demo.gif" width="100%" alt="Sibau demo: typing into a search box, saving a titled note, finding it in Notes">
+<img src="docs/demo.gif" width="100%" alt="Sibau demo: typing into a search box, saving and naming a note, search, export and backup">
 <sub>Animated mock-up</sub>
 
 </div>
@@ -95,7 +95,7 @@ sh native/build.sh   # only after changing the native bridge or the TinyASR vers
 - No text in password boxes (Android blocks this), and some apps (games, some banking apps) refuse typed text. In those, Sibau saves a note and copies the text.
 - Words appear after you tap stop, not live.
 - It can't record phone calls, doesn't tell speakers apart, and takes one language at a time.
-- No sync or backup: notes stay on the phone.
+- No sync: notes stay on the phone. To move them, use Back up notes in Settings.
 
 ## Licences
 
