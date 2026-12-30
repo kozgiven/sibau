@@ -20,8 +20,16 @@ Offline voice typing and voice notes for Android.
 
 <br>
 
-<img src="docs/demo.gif" width="100%" alt="Sibau demo: typing into a search box, saving and naming a note, search, export and backup">
-<sub>Animated mock-up</sub>
+<p>
+<img src="docs/demo-1.gif" width="48%" alt="Type anywhere: your words go into the selected text box">&nbsp;
+<img src="docs/demo-2.gif" width="48%" alt="Save a note and say its name">
+</p>
+<p>
+<img src="docs/demo-3.gif" width="48%" alt="Search your notes">&nbsp;
+<img src="docs/demo-4.gif" width="48%" alt="Export and back up your notes">
+</p>
+
+<sub>Animated mock-ups</sub>
 
 </div>
 
@@ -30,7 +38,7 @@ Offline voice typing and voice notes for Android.
 | | |
 |---|---|
 | ⌨️ **Types for you** | Text box selected (YouTube search, WhatsApp, email…)? Tap, talk, tap, and your words appear in it. |
-| 📝 **Saves notes** | Nothing selected? You get a dated note, and a pop-up to name it (type or say it). |
+| 📝 **Saves notes** | Nothing selected? You get a dated note, and a small box to name it: say it or type it. |
 | 📤 **Export** | Markdown, text or CSV. Save to a folder (such as an Obsidian vault) or share. |
 | 💾 **Backup** | Save your notes to a file and restore them on another phone. |
 | 🔒 **Private** | No account, no cloud, and recordings are never saved. |

@@ -102,6 +102,13 @@ object Controller {
                 if (raw.isBlank()) { fail("Didn't catch that. Try again a bit closer."); return@launch }
                 val text = Tidy.apply(raw, Store.tidy, Store.words.value, Models.language().code)
 
+                // the naming box is open: what you just said is the name, saved with no further taps
+                NameNoteActivity.spoken?.invoke(text)?.let {
+                    state.value = BState.Saved(it.id, it.title, false)
+                    resetLater(3000)
+                    return@launch
+                }
+
                 val a11y = SibauAccessibility.instance
                 // Sibau's own boxes (like the name pop-up) are always typed into, even with typing into other apps off.
                 val box = a11y?.let { it.captureTarget() ?: target?.takeIf { t -> it.stillValid(t) } }
