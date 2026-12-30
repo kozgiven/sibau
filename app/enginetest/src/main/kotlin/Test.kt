@@ -26,6 +26,15 @@ fun main() {
     println("RAW: $text")
     val tidy = Tidy.apply(text, true, listOf("jon" to "John"))
     println("TIDY: $tidy")
+    // live: the same audio in 200 ms pieces, as the phone feeds it
+    asr.stream(System.getenv("LANG_CODE") ?: "en").use { live ->
+        var last = ""; var updates = 0; val t2 = System.currentTimeMillis()
+        for (from in wav.indices step 3200) {
+            val now = live.push(wav.copyOfRange(from, minOf(from + 3200, wav.size)))
+            if (now != last) { last = now; updates++; println("  at %.1fs: %s".format((from + 3200) / 16000.0, now)) }
+        }
+        println("LIVE: $updates updates, ${System.currentTimeMillis() - t2} ms of work")
+    }
     asr.close()
     println("TITLE: " + Tidy.title(tidy))
     val items = listOf(NoteFormat.Item("Buy: milk/eggs?", "He said \"two\", then left.\nSecond line", 0), NoteFormat.Item("=1+1", "- a dash", 86_400_000))

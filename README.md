@@ -38,6 +38,7 @@ One floating button: talk and it types for you, or saves a note. Offline.
 | | |
 |---|---|
 | ⌨️ **Types for you** | Text box selected (YouTube search, WhatsApp, email…)? Tap, talk, tap, and your words appear in it. |
+| ⚡ **Live** | Words show up while you are still talking. |
 | 📝 **Saves notes** | Nothing selected? You get a dated note, and a small box to name it: say it or type it. |
 | 🫧 **Your button** | Pearl, Clear glass or Dark, in three sizes. |
 | 📤 **Export** | Markdown, text or CSV. Save to a folder (such as an Obsidian vault) or share. |
@@ -102,7 +103,7 @@ sh native/build.sh   # only after changing the native bridge or the TinyASR vers
 ## Limits
 
 - No text in password boxes (Android blocks this), and some apps (games, some banking apps) refuse typed text. In those, Sibau saves a note and copies the text.
-- Words appear after you tap stop, not live.
+- Live words are a first draft; the text is corrected once when you tap stop. In a box with several lines that already has text, words are added only when you stop, so formatting is not lost.
 - It can't record phone calls, doesn't tell speakers apart, and takes one language at a time.
 - No sync: notes stay on the phone. To move them, use Back up notes in Settings.
 

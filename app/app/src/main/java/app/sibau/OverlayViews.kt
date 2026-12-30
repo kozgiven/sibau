@@ -185,15 +185,22 @@ class CapsuleView(ctx: Context) : View(ctx) {
         c.translate(if (rightSide) edge else covered, 0f)
         val pad = 15f * d
         when (val s = state) {
-            is BState.Listening -> {
+            is BState.Listening -> if (s.text.isNotEmpty()) {
+                // your words, as you say them; the newest stay in view
+                p.color = REC; c.drawCircle(pad + 4f * d, h / 2, 4.5f * d, p)
+                val maxW = w - pad * 2 - 14f * d
+                c.drawText(TextUtils.ellipsize(s.text, main, maxW, TextUtils.TruncateAt.START).toString(), pad + 14f * d, h / 2 + main.textSize * 0.36f, main)
+            } else {
                 p.color = REC; c.drawCircle(pad + 4f * d, h / 2, 4.5f * d, p)
                 val secs = ((System.currentTimeMillis() - s.since) / 1000).toInt()
                 val t = "%d:%02d".format(secs / 60, secs % 60)
                 c.drawText(t, pad + 14f * d, h / 2 + main.textSize * 0.36f, main)
                 val x0 = pad + 14f * d + main.measureText("00:00") + 6f * d
                 val bw = 3f * d; val gap = 3.2f * d
+                // measured once: r is reused for each stick below
+                val room = r.height()
                 for (i in levels.indices) {
-                    val bh = (5f * d + levels[i] * (r.height() - 22f * d)).coerceAtMost(r.height() - 16f * d)
+                    val bh = (5f * d + levels[i] * (room - 22f * d)).coerceIn(3f * d, room - 16f * d)
                     val x = x0 + i * (bw + gap)
                     if (x + bw > w - pad) break
                     r.set(x, h / 2 - bh / 2, x + bw, h / 2 + bh / 2); c.drawRoundRect(r, bw / 2, bw / 2, p)

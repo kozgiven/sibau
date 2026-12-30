@@ -23,11 +23,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
 import kotlin.math.sqrt
 
 sealed class BState {
     object Idle : BState()
-    data class Listening(val since: Long) : BState()
+    /** [text] is what has been heard so far. */
+    data class Listening(val since: Long, val text: String = "") : BState()
     data class Working(val message: String) : BState()
     data class Typed(val label: String) : BState()
     data class Saved(val noteId: Long, val title: String, val copied: Boolean) : BState()
@@ -46,6 +49,9 @@ object Controller {
     private var asrPack = ""
     private var recorder: Recorder? = null
     private var target: SibauAccessibility.Target? = null
+    private var live: SibauAccessibility.Live? = null
+    private var feed: Channel<FloatArray>? = null
+    private var liveJob: Job? = null
     private var startedAt = 0L
     private var releaseJob: Job? = null
     private var resetJob: Job? = null
@@ -76,14 +82,52 @@ object Controller {
         releaseJob?.cancel()
         target = SibauAccessibility.instance?.captureTarget()
         val r = Recorder()
-        try { r.start(levels) } catch (e: Exception) { fail("Microphone is busy or blocked."); return }
+        val audio = Channel<FloatArray>(Channel.UNLIMITED)
+        try { r.start(levels) { audio.trySend(it) } } catch (e: Exception) { fail("Microphone is busy or blocked."); return }
         recorder = r
         startedAt = System.currentTimeMillis()
         state.value = BState.Listening(startedAt)
         // a forgotten recording stops by itself, so nothing is silently thrown away past the limit
         limitJob = scope.launch { delay(Recorder.MAX_MINUTES * 60_000L); stop() }
-        scope.launch(engine) { try { ensureAsr() } catch (_: Throwable) {} }   // warm up while you talk
+        // type into the box as you talk, unless the naming pop-up is waiting for your words
+        live = target?.takeIf {
+            NameNoteActivity.spoken == null && (Store.typeIntoBox || it.node.packageName?.toString() == app.packageName)
+        }?.let { SibauAccessibility.instance?.startLive(it) }
+        feed = audio
+        liveJob = scope.launch(engine) { listenLive(audio) }
     }
+
+    /** Runs on the engine thread while you talk. Only a preview: the whole recording is read again at the end. */
+    private suspend fun listenLive(audio: Channel<FloatArray>) {
+        var stream: TinyAsr.Stream? = null
+        try {
+            val code = Models.language().code
+            stream = ensureAsr().stream(code)
+            var last = ""
+            for (first in audio) {
+                var chunk = first
+                while (true) chunk += audio.tryReceive().getOrNull() ?: break   // catch up if behind
+                val raw = stream.push(chunk).removeSuffix("...")
+                if (raw.isBlank() || raw == last) continue
+                last = raw
+                val text = Tidy.apply(raw, Store.tidy, Store.words.value, code)
+                withContext(Dispatchers.Main) { showLive(text) }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {   // no live words; the recording still gets written out when you stop
+        } finally { stream?.close() }
+    }
+
+    private fun showLive(text: String) {
+        val s = state.value as? BState.Listening ?: return
+        live?.let { SibauAccessibility.instance?.writeLive(it, text) }
+        // not on the lock screen: the bar would show what you said
+        if (!app.getSystemService(KeyguardManager::class.java).isKeyguardLocked) state.value = s.copy(text = text)
+    }
+
+    /** Takes the preview back out of the box when there is nothing to keep. */
+    private fun dropLive() { live?.let { SibauAccessibility.instance?.restore(it) }; live = null }
 
     private fun stop() {
         val r = recorder ?: return
@@ -91,9 +135,11 @@ object Controller {
         limitJob?.cancel()
         val samples = r.stop()
         val duration = System.currentTimeMillis() - startedAt
+        feed?.close(); feed = null
         state.value = BState.Working("Writing it out…")
         scope.launch {
             try {
+                liveJob?.join()
                 if (samples.size < 8000) { fail("Too short. Tap, talk, then tap again."); return@launch }
                 var peak = 0f; for (s in samples) { val a = if (s < 0) -s else s; if (a > peak) peak = a }
                 if (peak < 0.002f) { fail("Heard only silence. Open Sibau once, then try again."); MicService.running = false; return@launch }
@@ -110,11 +156,24 @@ object Controller {
                 }
 
                 val a11y = SibauAccessibility.instance
+                var copied = false
+
+                // words already typed live: swap the preview for the finished text, in the same box
+                val typing = live?.takeIf { it.shown != null }
+                live = null
+                if (typing != null && a11y != null && a11y.writeLive(typing, text)) {
+                    undo = { a11y.restore(typing) }
+                    state.value = BState.Typed(typing.target.label)
+                    resetLater(4500)
+                    return@launch
+                }
+
                 // Sibau's own boxes (like the name pop-up) are always typed into, even with typing into other apps off.
                 val box = a11y?.let { it.captureTarget() ?: target?.takeIf { t -> it.stillValid(t) } }
                 val t = box?.takeIf { Store.typeIntoBox || it.node.packageName?.toString() == app.packageName }
-                var copied = false
-                if (t != null && a11y != null) {
+                // the box changed under us while typing live: leave it alone and keep the text as a note
+                if (typing != null) { copy(text); copied = true }
+                if (typing == null && t != null && a11y != null) {
                     val u = a11y.insert(t, text)
                     if (u != null) {
                         undo = u
@@ -172,7 +231,7 @@ object Controller {
         }
     }
 
-    private fun fail(msg: String) { state.value = BState.Error(msg); resetLater(4500) }
+    private fun fail(msg: String) { dropLive(); state.value = BState.Error(msg); resetLater(4500) }
 
     private fun copy(text: String) {
         app.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Sibau", text))
@@ -196,7 +255,7 @@ class Recorder {
     private var size = 0
 
     @SuppressLint("MissingPermission")
-    fun start(levels: MutableStateFlow<FloatArray>) {
+    fun start(levels: MutableStateFlow<FloatArray>, onAudio: (FloatArray) -> Unit) {
         val min = AudioRecord.getMinBufferSize(sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val r = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, sr, AudioFormat.CHANNEL_IN_MONO,
             AudioFormat.ENCODING_PCM_16BIT, maxOf(min, sr))
@@ -210,6 +269,7 @@ class Recorder {
             while (running) {
                 val n = r.read(tmp, 0, tmp.size)
                 if (n <= 0) continue
+                onAudio(FloatArray(n) { tmp[it] / 32768f })
                 if (size + n <= maxSamples) {
                     if (size + n > data.size) data = data.copyOf(maxOf(data.size * 2, size + n))
                     System.arraycopy(tmp, 0, data, size, n); size += n

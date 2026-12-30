@@ -61,6 +61,33 @@ JNIEXPORT jbyteArray JNICALL FN(transcribe)(JNIEnv *env, jobject self, jlong han
     return result;
 }
 
+// Live recognition while you talk. Each push returns the library's JSON events as UTF-8 bytes.
+JNIEXPORT jlong JNICALL FN(streamNew)(JNIEnv *env, jobject self, jlong handle, jstring lang) {
+    char err[512] = "live recognition failed";
+    const char *code = (*env)->GetStringUTFChars(env, lang, NULL);
+    tinyasr_session *s = tinyasr_session_new((const tinyasr_models *)(intptr_t)handle, code, NULL, 1, 0, err, sizeof err);
+    (*env)->ReleaseStringUTFChars(env, lang, code);
+    if (!s) return fail(env, err);
+    return (jlong)(intptr_t)s;
+}
+
+JNIEXPORT jbyteArray JNICALL FN(streamPush)(JNIEnv *env, jobject self, jlong stream, jfloatArray pcm) {
+    const char *json = NULL;
+    jfloat *p = (*env)->GetFloatArrayElements(env, pcm, NULL);
+    if (p) {
+        json = tinyasr_session_push((tinyasr_session *)(intptr_t)stream, p, (size_t)(*env)->GetArrayLength(env, pcm));
+        (*env)->ReleaseFloatArrayElements(env, pcm, p, JNI_ABORT);
+    }
+    jsize len = json ? (jsize)strlen(json) : 0;
+    jbyteArray result = (*env)->NewByteArray(env, len);
+    if (result && len) (*env)->SetByteArrayRegion(env, result, 0, len, (const jbyte *)json);
+    return result;
+}
+
+JNIEXPORT void JNICALL FN(streamFree)(JNIEnv *env, jobject self, jlong stream) {
+    tinyasr_session_free((tinyasr_session *)(intptr_t)stream);
+}
+
 JNIEXPORT void JNICALL FN(free)(JNIEnv *env, jobject self, jlong handle) {
     tinyasr_free((tinyasr_models *)(intptr_t)handle);
 }

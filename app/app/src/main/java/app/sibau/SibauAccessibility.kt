@@ -243,15 +243,7 @@ class SibauAccessibility : AccessibilityService() {
         val s = if (known) rawS else cur.length
         val e = if (known) rawE else s
         val before = cur.substring(0, s); val after = cur.substring(e)
-        var ins = text
-        if (known || cur.isEmpty()) {
-            val prev = before.trimEnd()
-            if (prev.isNotEmpty() && prev.last() !in ".!?\n" && ins.takeWhile { it.isLetter() }.lowercase() in SENTENCE_STARTERS)
-                ins = ins[0].lowercaseChar() + ins.substring(1)
-            if (!node.isMultiLine && cur.isBlank() && ins.endsWith(".") && ins.count { it == '.' } == 1) ins = ins.dropLast(1)
-            if (before.isNotEmpty() && !before.last().isWhitespace()) ins = " $ins"
-            if (after.isNotEmpty() && !after.first().isWhitespace() && after.first() !in ".,!?") ins = "$ins "
-        }
+        val ins = if (known || cur.isEmpty()) fitted(node, before, after, text) else text
 
         val canPaste = node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_PASTE }
         if (canPaste) {
@@ -283,6 +275,69 @@ class SibauAccessibility : AccessibilityService() {
         return {
             try { node.refresh(); setText(node, cur); setSelection(node, s) } catch (_: Exception) {}
         }
+    }
+
+    /** Capital, spaces and full stop to suit where the words land. */
+    private fun fitted(node: AccessibilityNodeInfo, before: String, after: String, text: String): String {
+        var ins = text
+        val prev = before.trimEnd()
+        if (prev.isNotEmpty() && prev.last() !in ".!?\n" && ins.takeWhile { it.isLetter() }.lowercase() in SENTENCE_STARTERS)
+            ins = ins[0].lowercaseChar() + ins.substring(1)
+        if (!node.isMultiLine && (before + after).isBlank() && ins.endsWith(".") && ins.count { it == '.' } == 1) ins = ins.dropLast(1)
+        if (before.isNotEmpty() && !before.last().isWhitespace()) ins = " $ins"
+        if (after.isNotEmpty() && !after.first().isWhitespace() && after.first() !in ".,!?") ins = "$ins "
+        return ins
+    }
+
+    // ---------------- typing while you talk ----------------
+
+    /** A box being typed into live: what it held before, and what we last put there. */
+    class Live(val target: Target, val original: String, val cursor: Int, val before: String, val after: String) {
+        var shown: String? = null
+        var lost = false     // you changed the box yourself, or it stopped taking text
+    }
+
+    /**
+     * Live typing rewrites the whole box, which would strip formatting from a document. So it is only for
+     * empty boxes and one-line boxes; anywhere else the words are added once, when you stop.
+     */
+    fun startLive(t: Target): Live? = try {
+        val node = t.node
+        node.refresh()
+        val hint = Build.VERSION.SDK_INT >= 26 && node.isShowingHintText
+        val cur = if (hint) "" else node.text?.toString().orEmpty()
+        val s = node.textSelectionStart; val e = node.textSelectionEnd
+        val known = s in 0..cur.length && e in s..cur.length
+        when {
+            cur.isEmpty() -> Live(t, "", 0, "", "")
+            !node.isMultiLine && known -> Live(t, cur, s, cur.substring(0, s), cur.substring(e))
+            else -> null
+        }
+    } catch (e: Exception) { null }
+
+    /** Puts the words so far into the box. False once the box is no longer ours to rewrite. */
+    fun writeLive(l: Live, text: String): Boolean {
+        if (l.lost || text.isEmpty()) return !l.lost
+        try {
+            val node = l.target.node
+            if (!node.refresh()) { l.lost = true; return false }
+            val last = l.shown
+            if (last != null && node.text?.toString() != last) { l.lost = true; return false }
+            val ins = fitted(node, l.before, l.after, text)
+            val value = l.before + ins + l.after
+            if (!setText(node, value)) { l.lost = true; return false }
+            setSelection(node, l.before.length + ins.length)
+            l.shown = value
+        } catch (e: Exception) { l.lost = true }
+        return !l.lost
+    }
+
+    /** Puts the box back the way it was before you started talking. */
+    fun restore(l: Live) {
+        if (l.shown == null || l.lost) return
+        try {
+            l.target.node.refresh(); setText(l.target.node, l.original); setSelection(l.target.node, l.cursor)
+        } catch (_: Exception) {}
     }
 
     private fun setText(node: AccessibilityNodeInfo, value: String): Boolean = node.performAction(
