@@ -36,6 +36,16 @@ One floating button: talk and it types as you speak, or saves a note. 46 languag
 
 </div>
 
+## Screenshots
+
+<p>
+<img src="docs/screenshots/1.png" width="24%" alt="Live voice typing">
+<img src="docs/screenshots/2.png" width="24%" alt="Saving a note">
+<img src="docs/screenshots/3.png" width="24%" alt="Searching notes">
+<img src="docs/screenshots/4.png" width="24%" alt="Export and backup">
+</p>
+<sub>Illustrations of the app.</sub>
+
 ## Features
 
 | | |
