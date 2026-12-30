@@ -83,13 +83,13 @@ class SibauAccessibility : AccessibilityService() {
     private fun refreshButton() {
         if (!Store.showButton) { removeViews(); return }
         val s = size()
-        bp.width = s; bp.height = s
+        val pad = ButtonStyle.pad(resources.displayMetrics.density)
+        val box = s + 2 * pad
+        bp.width = box; bp.height = box
         if (button == null) {
-            bp.x = if (Store.buttonX >= 0) Store.buttonX.coerceIn(0, screenW() - s) else screenW() - s
-            bp.y = if (Store.buttonY >= 0) Store.buttonY.coerceIn(0, screenH() - s) else (screenH() * 0.38f).toInt()
-            val b = ButtonView(this)
-            b.setOnTouchListener(Touch())
-            wm.addView(b, bp); button = b
+            bp.x = if (Store.buttonX >= 0) Store.buttonX.coerceIn(0, screenW() - box) else screenW() - box
+            bp.y = if (Store.buttonY >= 0) Store.buttonY.coerceIn(0, screenH() - box) else (screenH() * 0.38f).toInt()
+            // the bar goes on first so the button sits above it and gets its own taps
             val c = CapsuleView(this)
             cp.width = dp(240f).toInt(); cp.height = dp(52f).toInt()
             c.visibility = View.GONE
@@ -102,6 +102,9 @@ class SibauAccessibility : AccessibilityService() {
                 }
             }
             wm.addView(c, cp); capsule = c
+            val b = ButtonView(this)
+            b.setOnTouchListener(Touch())
+            wm.addView(b, bp); button = b
         } else {
             wm.updateViewLayout(button, bp)
         }
@@ -124,12 +127,21 @@ class SibauAccessibility : AccessibilityService() {
     private fun placeCapsule() {
         val c = capsule ?: return
         val s = size()
-        val gap = dp(8f).toInt()
-        cp.x = if (bp.x + s / 2 > screenW() / 2) bp.x - cp.width - gap else bp.x + s + gap
+        val pad = ButtonStyle.pad(resources.displayMetrics.density)
+        val centreX = bp.x + pad + s / 2
+        val centreY = bp.y + pad + s / 2
+        val right = centreX > screenW() / 2
+        // the bar reaches the middle of the button; it is never taller than the button
+        cp.width = dp(236f).toInt() + s / 2 + pad
+        cp.height = minOf(dp(52f).toInt(), s - dp(6f).toInt()) + 2 * pad
+        cp.x = if (right) centreX + pad - cp.width else centreX - pad
         cp.x = cp.x.coerceIn(0, maxOf(0, screenW() - cp.width))
-        cp.y = bp.y + (s - cp.height) / 2
-        c.rightSide = bp.x + s / 2 > screenW() / 2
+        cp.y = centreY - cp.height / 2
+        c.rightSide = right
+        c.hole.set((centreX - s / 2 - cp.x).toFloat(), (centreY - s / 2 - cp.y).toFloat(),
+            (centreX + s / 2 - cp.x).toFloat(), (centreY + s / 2 - cp.y).toFloat())
         try { wm.updateViewLayout(c, cp) } catch (_: Exception) {}
+        c.invalidate()
     }
 
     private inner class Touch : View.OnTouchListener {

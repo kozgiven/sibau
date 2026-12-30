@@ -51,9 +51,11 @@ object Store {
     /** The language spoken to Sibau, a code from Models.languages. */
     var language: String get() = prefs.getString("language", "en") ?: "en"; set(v) { prefs.edit().putString("language", v).apply(); settingsVersion.value++ }
     /** 0 small, 1 medium, 2 large */
+    /** 0 Pearl, 1 Clear glass, 2 Dark. */
+    var buttonStyle: Int get() = prefs.getInt("buttonStyle", 0); set(v) { prefs.edit().putInt("buttonStyle", v).apply(); settingsVersion.value++ }
     var buttonSize: Int get() = prefs.getInt("buttonSize", 1); set(v) { prefs.edit().putInt("buttonSize", v).apply(); settingsVersion.value++ }
     /** idle opacity percent */
-    var idleOpacity: Int get() = prefs.getInt("idleOpacity", 70); set(v) { prefs.edit().putInt("idleOpacity", v).apply(); settingsVersion.value++ }
+    var idleOpacity: Int get() = prefs.getInt("idleOpacity", 90); set(v) { prefs.edit().putInt("idleOpacity", v).apply(); settingsVersion.value++ }
     var buttonX: Int get() = prefs.getInt("bx", -1); set(v) = prefs.edit().putInt("bx", v).apply()
     var buttonY: Int get() = prefs.getInt("by", -1); set(v) = prefs.edit().putInt("by", v).apply()
     fun getLong(k: String) = prefs.getLong(k, -1L)

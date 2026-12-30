@@ -39,6 +39,7 @@ Offline voice typing and voice notes for Android.
 |---|---|
 | ⌨️ **Types for you** | Text box selected (YouTube search, WhatsApp, email…)? Tap, talk, tap, and your words appear in it. |
 | 📝 **Saves notes** | Nothing selected? You get a dated note, and a small box to name it: say it or type it. |
+| 🫧 **Your button** | Pearl, Clear glass or Dark, in three sizes. |
 | 📤 **Export** | Markdown, text or CSV. Save to a folder (such as an Obsidian vault) or share. |
 | 💾 **Backup** | Save your notes to a file and restore them on another phone. |
 | 🔒 **Private** | No account, no cloud, and recordings are never saved. |

@@ -356,6 +356,8 @@ fun SettingsScreen(a: MainActivity, onSetup: () -> Unit) {
             Card(pad = 4) {
                 ToggleRow("Show the button", null, Store.showButton) { Store.showButton = it }
                 Divider()
+                ChoiceRow("Style", ButtonStyle.names, Store.buttonStyle) { Store.buttonStyle = it }
+                Divider()
                 ChoiceRow("Size", listOf("Small", "Medium", "Large"), Store.buttonSize) { Store.buttonSize = it }
                 Divider()
                 ChoiceRow("See-through when idle", listOf("50%", "70%", "90%"), listOf(50, 70, 90).indexOf(Store.idleOpacity).coerceAtLeast(0)) {
