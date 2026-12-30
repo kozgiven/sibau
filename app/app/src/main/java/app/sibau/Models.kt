@@ -7,8 +7,8 @@ import java.io.File
 import java.io.InputStream
 
 /**
- * TinyASR does speech to text (English, Spanish, Italian and Portuguese ship inside the app, other languages are
- * downloaded when picked) and Gemma 3 270M writes titles (downloaded once). All from Hugging Face.
+ * TinyASR does speech to text. English, Spanish, Italian and Portuguese ship inside the app, other languages are
+ * downloaded from Hugging Face when picked.
  */
 object Models {
     data class Part(val key: String, val url: String, val path: String, val size: Long)
@@ -68,18 +68,11 @@ object Models {
 
     fun language(): Language = languages.firstOrNull { it.code == Store.language } ?: languages[0]
 
-    private val titleParts = listOf(
-        Part("gm", "https://huggingface.co/onnx-community/gemma-3-270m-it-ONNX/resolve/main/onnx/model_q4.onnx",
-            "gemma/model_q4.onnx", 242_522),
-        Part("gd", "https://huggingface.co/onnx-community/gemma-3-270m-it-ONNX/resolve/main/onnx/model_q4.onnx_data",
-            "gemma/model_q4.onnx_data", 322_933_248),
-    )
-
     private fun speechPart(l: Language): Part? = if (l.pack == BUNDLED) null else
         Part("asr_" + l.pack, ASR_URL + l.pack + ".tzf.gz", "tinyasr/" + l.pack + ".tzf.gz", l.size)
 
-    /** Everything that has to be downloaded for the current settings. */
-    private fun parts() = listOfNotNull(speechPart(language())) + titleParts
+    /** Bytes to download for the current language (0 when it ships inside the app). */
+    private fun parts() = listOfNotNull(speechPart(language()))
     fun totalBytes() = parts().sumOf { it.size }
 
     /** The gzipped speech model for [l]; only call when [speechReady]. */
@@ -89,15 +82,11 @@ object Models {
 
     fun dir(ctx: Context): File = File(ctx.getExternalFilesDir(null), "models")
     fun file(ctx: Context, p: Part) = File(dir(ctx), p.path)
-    fun gemma(ctx: Context) = file(ctx, titleParts[0])
-
     fun partReady(ctx: Context, p: Part) = file(ctx, p).let { it.exists() && it.length() == p.size }
     fun speechReady(ctx: Context) = speechPart(language())?.let { partReady(ctx, it) } ?: true
-    fun gemmaReady(ctx: Context) = titleParts.all { partReady(ctx, it) }
-    fun allReady(ctx: Context) = parts().all { partReady(ctx, it) }
 
-    /** Sibau 1.x kept a 670 MB speech model on the phone that nothing reads any more. */
-    fun deleteOldModel(ctx: Context) { File(dir(ctx), "parakeet").deleteRecursively() }
+    /** Older versions kept a speech model and a title model on the phone that nothing reads any more. */
+    fun deleteOldModels(ctx: Context) { listOf("parakeet", "gemma").forEach { File(dir(ctx), it).deleteRecursively() } }
 
     /** Starts (or resumes) downloads through Android's download manager, so they continue in the background. */
     fun download(ctx: Context) {
@@ -110,7 +99,7 @@ object Models {
             if (id >= 0) dm.remove(id)
             val f = file(ctx, p); f.parentFile?.mkdirs(); if (f.exists()) f.delete()
             val req = DownloadManager.Request(Uri.parse(p.url))
-                .setTitle("Sibau model " + (parts.indexOf(p) + 1) + " of " + parts.size)
+                .setTitle("Sibau speech model")
                 .setDescription(p.path.substringAfterLast('/'))
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
                 .setDestinationInExternalFilesDir(ctx, null, "models/" + p.path)

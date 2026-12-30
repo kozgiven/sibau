@@ -3,7 +3,9 @@ package app.sibau
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
+import app.sibau.engine.NoteFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -108,9 +110,6 @@ fun NavBar(sel: Int, onSel: (Int) -> Unit) {
 @Composable
 fun SetupScreen(a: MainActivity, onDone: () -> Unit) {
     val tick by a.resumeTick
-    var progress by remember { mutableStateOf(Models.progress(a)) }
-    var modelsReady by remember { mutableStateOf(Models.allReady(a)) }
-    LaunchedEffect(Unit) { while (true) { progress = Models.progress(a); modelsReady = Models.allReady(a); delay(1000) } }
     val mic = remember(tick) { a.micGranted() }
     var a11y by remember { mutableStateOf(SibauAccessibility.isEnabled(a)) }
     LaunchedEffect(tick) { while (true) { a11y = SibauAccessibility.isEnabled(a); delay(1500) } }
@@ -130,20 +129,7 @@ fun SetupScreen(a: MainActivity, onDone: () -> Unit) {
         Step(1, "Microphone", "So Sibau can hear you", mic) { a.askMic() }
 
         Card(pad = 14) {
-            StepRow(2, "Download the title model", "Gemma writes note titles, %d MB once. Speech to text is already inside. Use Wi-Fi.".format(Models.totalBytes() / 1_000_000), modelsReady,
-                if (modelsReady) null else if (progress.running) null else if (progress.failed) "Retry" else "Download") { Models.download(a) }
-            if (!modelsReady && (progress.running || progress.done > 0)) {
-                Spacer(Modifier.height(10.dp))
-                LinearProgressIndicator(progress = { (progress.done.toFloat() / progress.total).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)), color = ACC, trackColor = BG)
-                Spacer(Modifier.height(6.dp))
-                Text("%d / %d MB%s".format(progress.done / 1_000_000, progress.total / 1_000_000, if (progress.failed) " · a download failed, tap Retry" else ""),
-                    fontSize = 12.sp, color = MUTED)
-            }
-        }
-
-        Card(pad = 14) {
-            StepRow(3, "Turn on the Sibau button", "In Accessibility, find Sibau (Xiaomi: Downloaded apps › Sibau button) and switch it on.", a11y,
+            StepRow(2, "Turn on the Sibau button", "In Accessibility, find Sibau (Xiaomi: Downloaded apps › Sibau button) and switch it on.", a11y,
                 if (a11y) null else "Open") { a.openAccessibility() }
             if (!a11y) {
                 Spacer(Modifier.height(8.dp))
@@ -155,7 +141,7 @@ fun SetupScreen(a: MainActivity, onDone: () -> Unit) {
         }
 
         Card(pad = 14) {
-            StepRow(4, "Keep it running", "Xiaomi closes apps to save battery. Set battery to \"No restrictions\" and turn on Autostart.", battery,
+            StepRow(3, "Keep it running", "Xiaomi closes apps to save battery. Set battery to \"No restrictions\" and turn on Autostart.", battery,
                 if (battery) null else "Battery") { a.askBattery() }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -167,8 +153,8 @@ fun SetupScreen(a: MainActivity, onDone: () -> Unit) {
         }
 
         Spacer(Modifier.height(4.dp))
-        BigButton(if (mic && modelsReady && a11y) "Start Sibau" else "Finish the steps above", enabled = mic && modelsReady && a11y) { onDone() }
-        Text("Everything runs on your phone. The internet is only used to download models.",
+        BigButton(if (mic && a11y) "Start Sibau" else "Finish the steps above", enabled = mic && a11y) { onDone() }
+        Text("Everything runs on your phone. The internet is only used to download extra languages.",
             fontSize = 12.sp, color = MUTED, modifier = Modifier.padding(bottom = 12.dp))
     }
 }
@@ -240,10 +226,7 @@ fun NotesScreen(onOpen: (Long) -> Unit) {
                 Card(Modifier.clickable { onOpen(n.id) }, pad = 14) {
                     Text(n.title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = INK)
                     Spacer(Modifier.height(3.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("${time(n.created)} · ${dur(n.durationMs)}", fontSize = 12.sp, color = MUTED)
-                        if (n.aiTitle) Text("  ✦ AI title", fontSize = 12.sp, color = GOLD)
-                    }
+                    Text("${time(n.created)} · ${dur(n.durationMs)}", fontSize = 12.sp, color = MUTED)
                     Spacer(Modifier.height(5.dp))
                     Text(n.text, fontSize = 14.sp, color = Color(0xFF3F3E45), maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 19.sp)
                 }
@@ -259,14 +242,11 @@ fun NoteScreen(id: Long, onBack: () -> Unit) {
     if (note == null) { LaunchedEffect(Unit) { onBack() }; return }
     var title by remember { mutableStateOf(note.title) }
     var text by remember { mutableStateOf(note.text) }
-    var naming by remember { mutableStateOf(false) }
-    var ai by remember { mutableStateOf(note.aiTitle) }
-    val scope = rememberCoroutineScope()
     DisposableEffect(Unit) {
         onDispose {
             val cur = Store.note(id)
-            if (cur != null && (cur.title != title || cur.text != text || cur.aiTitle != ai))
-                Store.updateNote(cur.copy(title = title.ifBlank { "Untitled" }, text = text, aiTitle = ai))
+            if (cur != null && (cur.title != title || cur.text != text))
+                Store.updateNote(cur.copy(title = title.ifBlank { "Untitled" }, text = text))
         }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
@@ -283,14 +263,11 @@ fun NoteScreen(id: Long, onBack: () -> Unit) {
             Spacer(Modifier.width(8.dp))
             RoundBtn("🗑") { Store.deleteNote(id); onBack() }
         }
-        BasicTextField(title, { title = it; ai = false }, textStyle = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Bold, color = INK, lineHeight = 32.sp),
+        BasicTextField(title, { title = it }, textStyle = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Bold, color = INK, lineHeight = 32.sp),
             cursorBrush = SolidColor(ACC), modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Chip(SimpleDateFormat("EEE d MMM · h:mm a", Locale.getDefault()).format(Date(note.created)), SURF)
             Chip(dur(note.durationMs), SURF)
-            Chip(if (naming) "Naming…" else "✦ New title", ACC_SOFT, ACC) {
-                if (!naming) { naming = true; scope.launch { title = Controller.retitle(text); ai = true; naming = false } }
-            }
         }
         Card(pad = 18) {
             BasicTextField(text, { text = it }, textStyle = TextStyle(fontSize = 16.sp, color = INK, lineHeight = 24.sp),
@@ -353,7 +330,8 @@ fun WordsScreen() {
 fun SettingsScreen(a: MainActivity, onSetup: () -> Unit) {
     val v by Store.settingsVersion.collectAsState()
     val tick by a.resumeTick
-    val ready = remember(tick, v) { Models.speechReady(a) to Models.gemmaReady(a) }
+    var ready by remember(tick, v) { mutableStateOf(Models.speechReady(a)) }
+    LaunchedEffect(v, ready) { while (!ready) { delay(1000); ready = Models.speechReady(a) } }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp)) {
         H1("Settings")
         key(v) {
@@ -370,7 +348,32 @@ fun SettingsScreen(a: MainActivity, onSetup: () -> Unit) {
                 ToggleRow("Haptic tap", null, Store.haptics) { Store.haptics = it }
             }
             SectionLabel("Speech")
-            Card(pad = 4) { LanguageRows() }
+            Card(pad = 4) {
+                LanguageRows()
+                if (!ready) { Divider(); DownloadRow(a) }
+            }
+            SectionLabel("Notes")
+            Card(pad = 4) {
+                ToggleRow("Ask for a name", "A pop-up after each new note", Store.askName) { Store.askName = it }
+            }
+            SectionLabel("Export")
+            Card(pad = 4) {
+                ChoiceRow("Format", NoteFormat.names, Store.exportFormat) { Store.exportFormat = it }
+                Divider()
+                InfoRow("Save to a folder", if (Store.exportFormat == NoteFormat.CSV) "One spreadsheet" else "One file per note. Pick your Obsidian vault here", "›") { a.export() }
+                Store.exportFolder?.let {
+                    Divider()
+                    InfoRow("Change folder", Uri.decode(it).substringAfterLast(':'), "›") { a.pickExportFolder() }
+                }
+                Divider()
+                InfoRow("Share", "All notes in one file: Drive, email, chat apps", "›") { a.shareNotes() }
+            }
+            SectionLabel("Backup")
+            Card(pad = 4) {
+                InfoRow("Back up notes", "Notes and Words, to move to another phone", "›") { a.backUp() }
+                Divider()
+                InfoRow("Restore from a backup", "Adds what's missing, replaces nothing", "›") { a.restoreBackup() }
+            }
             SectionLabel("Typing")
             Card(pad = 4) {
                 ToggleRow("Type into the selected box", "Off = always save as a note", Store.typeIntoBox) { Store.typeIntoBox = it }
@@ -378,21 +381,22 @@ fun SettingsScreen(a: MainActivity, onSetup: () -> Unit) {
                 ToggleRow("Tidy the text", "Remove um, uh and repeats", Store.tidy) { Store.tidy = it }
             }
         }
-        SectionLabel("Models")
-        Card(pad = 4) {
-            InfoRow("TinyASR", "Speech to text · ${Models.language().size / 1_000_000} MB · on-device", if (ready.first) "Ready" else "Missing")
-            Divider()
-            InfoRow("Title AI", "Gemma 3 270M · 323 MB · on-device", if (ready.second) "Ready" else "Missing")
-        }
-        if (!ready.first || !ready.second) {
-            Spacer(Modifier.height(10.dp)); BigButton("Download models") { Models.download(a); onSetup() }
-        }
         SectionLabel("Help")
         Card(pad = 4) {
             InfoRow("Run setup again", "Microphone, button, Xiaomi battery and lock screen", "›", onClick = onSetup)
         }
-        Text("Sibau 2.0 · open source · audio is never saved and nothing leaves this phone.",
+        Text("Sibau 2.1 · open source · audio is never saved and nothing leaves this phone.",
             fontSize = 12.sp, color = MUTED, modifier = Modifier.padding(vertical = 16.dp))
+    }
+}
+
+@Composable
+fun DownloadRow(a: MainActivity) {
+    var progress by remember { mutableStateOf(Models.progress(a)) }
+    LaunchedEffect(Store.language) { while (true) { progress = Models.progress(a); delay(1000) } }
+    if (progress.running) InfoRow("Downloading " + Models.language().name, "%d / %d MB".format(progress.done / 1_000_000, progress.total / 1_000_000), "")
+    else InfoRow("Download " + Models.language().name, "%d MB, once".format(Models.totalBytes() / 1_000_000) + if (progress.failed) " · failed, tap to retry" else "", "↓") {
+        Models.download(a); progress = Models.progress(a)
     }
 }
 

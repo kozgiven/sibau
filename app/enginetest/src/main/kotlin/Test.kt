@@ -16,8 +16,6 @@ fun readWav16k(f: File): FloatArray {
 
 fun main() {
     val assets = File("../app/src/main/assets")
-    val tok = GemmaTokenizer(File(assets, "gemma_tok.bin").inputStream())
-    println("tok: " + tok.encode("Hello world, café 🙂").joinToString(","))
     val t0 = System.currentTimeMillis()
     val asr = TinyAsr(File(System.getenv("ASR") ?: "$assets/asr/en-es-it-pt.tzfz").inputStream(), File(assets, "asr/silero_vad.onnxz").inputStream())
     println("speech model load ${System.currentTimeMillis() - t0} ms")
@@ -29,9 +27,9 @@ fun main() {
     val tidy = Tidy.apply(text, true, listOf("jon" to "John"))
     println("TIDY: $tidy")
     asr.close()
-    val g = GemmaTitler(File(System.getenv("GEMMA")), tok)
-    for (n in listOf(tidy, "Um so remind me to buy milk, eggs and bread on the way home and call mum about Sunday lunch.")) {
-        val t2 = System.currentTimeMillis(); println("TITLE: ${g.title(n)}  (${System.currentTimeMillis() - t2} ms)")
-    }
+    println("TITLE: " + Tidy.title(tidy))
+    val items = listOf(NoteFormat.Item("Buy: milk/eggs?", "He said \"two\", then left.\nSecond line", 0), NoteFormat.Item("=1+1", "- a dash", 86_400_000))
+    println("FILE: " + NoteFormat.fileName(items[0], 0))
+    NoteFormat.names.forEachIndexed { i, n -> println("--- $n\n" + NoteFormat.all(items, i)) }
     println("TIDY TEST: " + Tidy.apply("um so yeah the the clips are uh ready, can you check them with jon", true, listOf("jon" to "John")))
 }

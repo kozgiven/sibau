@@ -14,7 +14,6 @@ data class Note(
     val text: String,
     val created: Long,
     val durationMs: Long,
-    val aiTitle: Boolean,
 )
 
 /** Settings, notes and the Words list. Everything lives in the app's private storage. */
@@ -45,6 +44,9 @@ object Store {
     var typeIntoBox: Boolean get() = b("typeIntoBox", true); set(v) = setB("typeIntoBox", v)
     var tidy: Boolean get() = b("tidy", true); set(v) = setB("tidy", v)
     var setupDone: Boolean get() = b("setupDone", false); set(v) = setB("setupDone", v)
+    var askName: Boolean get() = b("askName", true); set(v) = setB("askName", v)
+    /** The folder notes were last exported to (a content:// tree URI). */
+    var exportFolder: String? get() = prefs.getString("exportFolder", null); set(v) { prefs.edit().putString("exportFolder", v).apply(); settingsVersion.value++ }
     /** The language spoken to Sibau, a code from Models.languages. */
     var language: String get() = prefs.getString("language", "en") ?: "en"; set(v) { prefs.edit().putString("language", v).apply(); settingsVersion.value++ }
     /** 0 small, 1 medium, 2 large */
@@ -57,25 +59,25 @@ object Store {
     fun putLong(k: String, v: Long) = prefs.edit().putLong(k, v).apply()
 
     // ---- notes ----
-    private fun loadNotes(): List<Note> = try {
-        if (!notesFile.exists()) emptyList() else {
-            val a = JSONArray(notesFile.readText())
-            (0 until a.length()).map { i ->
-                val o = a.getJSONObject(i)
-                Note(o.getLong("id"), o.getString("title"), o.getString("text"), o.getLong("created"),
-                    o.optLong("durationMs"), o.optBoolean("aiTitle", true))
-            }.sortedByDescending { it.created }
+    private fun parseNotes(a: JSONArray) = (0 until a.length()).map { i ->
+        val o = a.getJSONObject(i)
+        Note(o.getLong("id"), o.getString("title"), o.getString("text"), o.getLong("created"), o.optLong("durationMs"))
+    }
+
+    private fun notesJson(list: List<Note>) = JSONArray().also { a ->
+        list.forEach { n ->
+            a.put(JSONObject().put("id", n.id).put("title", n.title).put("text", n.text).put("created", n.created)
+                .put("durationMs", n.durationMs))
         }
+    }
+
+    private fun loadNotes(): List<Note> = try {
+        if (!notesFile.exists()) emptyList() else parseNotes(JSONArray(notesFile.readText())).sortedByDescending { it.created }
     } catch (e: Exception) { emptyList() }
 
     @Synchronized private fun saveNotes(list: List<Note>) {
-        val a = JSONArray()
-        list.forEach { n ->
-            a.put(JSONObject().put("id", n.id).put("title", n.title).put("text", n.text).put("created", n.created)
-                .put("durationMs", n.durationMs).put("aiTitle", n.aiTitle))
-        }
         val tmp = File(notesFile.parentFile, "notes.json.tmp")
-        tmp.writeText(a.toString())
+        tmp.writeText(notesJson(list).toString())
         tmp.renameTo(notesFile)
         _notes.value = list.sortedByDescending { it.created }
     }
@@ -96,4 +98,26 @@ object Store {
         prefs.edit().putString("words", a.toString()).apply()
         _words.value = list
     }
+
+    // ---- backup ----
+    fun backup(): String = JSONObject().put("app", "sibau").put("notes", notesJson(_notes.value))
+        .put("words", JSONArray().also { a -> _words.value.forEach { a.put(JSONArray().put(it.first).put(it.second)) } })
+        .toString()
+
+    /** Adds what's in a backup without replacing anything already here. Returns how many notes were added. */
+    fun restore(json: String): Int {
+        val o = JSONObject(json)
+        require(o.optString("app") == "sibau") { "not a Sibau backup" }
+        val have = _notes.value.mapTo(HashSet()) { it.id }
+        val new = parseNotes(o.getJSONArray("notes")).filter { it.id !in have }
+        val w = o.optJSONArray("words") ?: JSONArray()
+        val known = _words.value.mapTo(HashSet()) { it.first }
+        val words = (0 until w.length()).map { w.getJSONArray(it).let { p -> p.getString(0) to p.getString(1) } }
+            .filter { it.first !in known }
+        if (new.isNotEmpty()) saveNotes(_notes.value + new)
+        if (words.isNotEmpty()) setWords(_words.value + words)
+        return new.size
+    }
+
+    var exportFormat: Int get() = prefs.getInt("exportFormat", 0); set(v) { prefs.edit().putInt("exportFormat", v).apply(); settingsVersion.value++ }
 }

@@ -10,8 +10,6 @@ import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
-import app.sibau.engine.GemmaTitler
-import app.sibau.engine.GemmaTokenizer
 import app.sibau.engine.Tidy
 import app.sibau.engine.TinyAsr
 import kotlinx.coroutines.CoroutineScope
@@ -45,7 +43,6 @@ object Controller {
     private val engine = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
     private var asr: TinyAsr? = null
     private var asrPack = ""
-    private var tokenizer: GemmaTokenizer? = null
     private var recorder: Recorder? = null
     private var target: SibauAccessibility.Target? = null
     private var startedAt = 0L
@@ -65,7 +62,7 @@ object Controller {
 
     private fun start(fromArm: Boolean) {
         resetJob?.cancel()
-        if (!Models.speechReady(app)) { fail("Speech model not downloaded yet. Open Sibau to finish setup."); openApp(); return }
+        if (!Models.speechReady(app)) { fail("Download this language in Sibau's Settings first."); openApp(); return }
         if (app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             fail("Sibau needs the microphone. Open Sibau to allow it."); openApp(); return
         }
@@ -101,7 +98,9 @@ object Controller {
                 val text = Tidy.apply(raw, Store.tidy, Store.words.value)
 
                 val a11y = SibauAccessibility.instance
-                val t = if (Store.typeIntoBox && a11y != null) (a11y.captureTarget() ?: target?.takeIf { a11y.stillValid(it) }) else null
+                // Sibau's own boxes (like the name pop-up) are always typed into, even with typing into other apps off.
+                val box = a11y?.let { it.captureTarget() ?: target?.takeIf { t -> it.stillValid(t) } }
+                val t = box?.takeIf { Store.typeIntoBox || it.node.packageName?.toString() == app.packageName }
                 var copied = false
                 if (t != null && a11y != null) {
                     val u = a11y.insert(t, text)
@@ -113,13 +112,12 @@ object Controller {
                     }
                     copy(text); copied = true
                 }
-                state.value = BState.Working("Naming your note…")
-                // free the speech model first so both models are never in memory together
-                val (title, ai) = withContext(engine) { closeAsr(); makeTitle(text) }
-                val note = Note(System.currentTimeMillis(), title, text, startedAt, duration, ai)
+                val note = Note(System.currentTimeMillis(), Tidy.title(text), text, startedAt, duration)
                 Store.addNote(note)
-                state.value = BState.Saved(note.id, title, copied)
+                state.value = BState.Saved(note.id, note.title, copied)
                 resetLater(5000)
+                // the note is already safe; the pop-up only renames it
+                if (Store.askName) NameNoteActivity.launch(app, note.id)
             } catch (e: Throwable) {
                 fail("Something went wrong: " + (e.message ?: e.javaClass.simpleName).take(60))
             }
@@ -133,20 +131,6 @@ object Controller {
 
     fun dismiss() { if (state.value !is BState.Listening && state.value !is BState.Working) state.value = BState.Idle }
 
-    /** Used by the note screen's "New title" button. */
-    suspend fun retitle(text: String): String = withContext(engine) { makeTitle(text).first }
-
-    private fun makeTitle(text: String): Pair<String, Boolean> {
-        if (!Models.gemmaReady(app)) return GemmaTitler.fallback(text) to false
-        return try {
-            val tok = tokenizer ?: GemmaTokenizer(app.assets.open("gemma_tok.bin")).also { tokenizer = it }
-            val t = GemmaTitler(Models.gemma(app), tok).use { it.title(text) }
-            if (t.isBlank()) GemmaTitler.fallback(text) to false else t to true
-        } catch (e: Throwable) {
-            GemmaTitler.fallback(text) to false
-        }
-    }
-
     /** Only used on the engine thread. */
     private fun ensureAsr(): TinyAsr {
         val l = Models.language()
@@ -157,12 +141,12 @@ object Controller {
 
     private fun closeAsr() { asr?.close(); asr = null }
 
-    /** Free the models' memory when Sibau hasn't been used for 3 minutes. */
+    /** Free the speech model's memory when Sibau hasn't been used for 3 minutes. */
     private fun scheduleRelease() {
         releaseJob?.cancel()
         releaseJob = scope.launch {
             delay(180_000)
-            withContext(engine) { closeAsr(); tokenizer = null }
+            withContext(engine) { closeAsr() }
         }
     }
 

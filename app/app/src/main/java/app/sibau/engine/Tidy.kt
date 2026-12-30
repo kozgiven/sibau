@@ -25,4 +25,10 @@ object Tidy {
         if (s.isNotEmpty()) s = s[0].uppercaseChar() + s.substring(1)
         return s
     }
+
+    /** The name a note gets until you give it one: its first few words. */
+    fun title(note: String): String {
+        val w = note.split(Regex("\\s+")).filter { it.isNotBlank() }.take(5)
+        return w.joinToString(" ").trimEnd('.', ',', ';', ':', '!', '?').ifBlank { "Voice note" }
+    }
 }

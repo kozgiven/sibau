@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -17,6 +18,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     /** Bumped in onResume so setup checks refresh after returning from Android settings. */
@@ -25,6 +30,59 @@ class MainActivity : ComponentActivity() {
     var tab by mutableStateOf(0)
 
     private val permLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { resumeTick.longValue++ }
+
+    private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            Store.exportFolder = uri.toString()
+            export()
+        }
+    }
+
+    fun pickExportFolder() = folderPicker.launch(null)
+
+    /** Saves notes into the chosen folder in the chosen format. */
+    fun export() {
+        val folder = Store.exportFolder ?: return pickExportFolder()
+        val notes = Store.notes.value
+        if (notes.isEmpty()) return toast("No notes to export yet")
+        val format = Store.exportFormat
+        inBackground("Export failed. Choose the folder again.", { Export.toFolder(applicationContext, Uri.parse(folder), notes, format) }) {
+            toast(if (it == 0) "Already up to date" else "Exported $it note" + if (it == 1) "" else "s")
+        }
+    }
+
+    fun shareNotes() {
+        val notes = Store.notes.value
+        if (notes.isEmpty()) return toast("No notes to share yet")
+        val format = Store.exportFormat
+        inBackground("Couldn't share the notes", { Export.shareIntent(applicationContext, notes, format) }) { startActivity(it) }
+    }
+
+    private val backupMaker = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) inBackground("Backup failed", {
+            contentResolver.openOutputStream(uri, "wt")!!.use { it.write(Store.backup().toByteArray()) }
+        }) { toast("Backup saved") }
+    }
+
+    private val backupPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) inBackground("That file isn't a Sibau backup", {
+            Store.restore(contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) })
+        }) { toast(if (it == 0) "No new notes in that backup" else "Restored $it note" + if (it == 1) "" else "s") }
+    }
+
+    fun backUp() = backupMaker.launch("Sibau backup ${java.time.LocalDate.now()}.json")
+
+    // any type: file managers often don't label a .json file as JSON
+    fun restoreBackup() = backupPicker.launch(arrayOf("*/*"))
+
+    private fun <T> inBackground(failed: String, work: () -> T, done: (T) -> Unit) {
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) { runCatching(work) }.onSuccess(done).onFailure { toast(failed) }
+        }
+    }
+
+    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
