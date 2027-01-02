@@ -100,7 +100,7 @@ object Controller {
         limitJob = scope.launch { delay(Recorder.MAX_MINUTES * 60_000L); stop() }
         // type into the box as you talk, unless the naming pop-up is waiting for your words
         live = target?.takeIf {
-            NameNoteActivity.spoken == null && (Store.typeIntoBox || it.node.packageName?.toString() == app.packageName)
+            NameNoteActivity.spoken == null && (Store.typeIntoBox || it.pkg == app.packageName)
         }?.let { SibauAccessibility.instance?.startLive(it) }
         feed = audio
         liveJob = scope.launch(engine) { listenLive(audio) }
@@ -190,8 +190,9 @@ object Controller {
                 // words already typed live: swap the preview for the finished text, in the same box
                 val typing = live?.takeIf { it.shown != null }
                 live = null
-                if (typing != null && a11y != null && a11y.writeLive(typing, text)) {
-                    undo = { a11y.restore(typing) }
+                val swapped = if (typing != null) a11y?.finishLive(typing, text) else null
+                if (typing != null && swapped != null) {
+                    undo = swapped
                     state.value = BState.Typed(typing.target.label)
                     resetLater(4500)
                     return@launch
@@ -220,7 +221,7 @@ object Controller {
 
     private fun boxToTypeInto(): SibauAccessibility.Target? =
         SibauAccessibility.instance?.let { it.captureTarget() ?: target?.takeIf { t -> it.stillValid(t) } }
-            ?.takeIf { Store.typeIntoBox || it.node.packageName?.toString() == app.packageName }
+            ?.takeIf { Store.typeIntoBox || it.pkg == app.packageName }
 
     private fun saveNote(text: String, duration: Long, copied: Boolean): Note {
         val note = Note(System.currentTimeMillis(), Tidy.title(text), text, startedAt, duration)

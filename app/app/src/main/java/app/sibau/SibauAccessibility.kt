@@ -20,10 +20,15 @@ import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.hypot
 
 /**
@@ -32,7 +37,8 @@ import kotlin.math.hypot
  */
 class SibauAccessibility : AccessibilityService() {
 
-    class Target(val node: AccessibilityNodeInfo, val label: String)
+    /** A box to type into. Without a [node] it can only be typed into the way a keyboard does. */
+    class Target(val node: AccessibilityNodeInfo?, val label: String, val pkg: String?)
 
     private lateinit var wm: WindowManager
     private var button: ButtonView? = null
@@ -221,21 +227,68 @@ class SibauAccessibility : AccessibilityService() {
 
     // ---------------- typing into other apps ----------------
 
-    fun captureTarget(): Target? = try {
-        val node = findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-        if (node == null || !node.isEditable || node.isPassword) null
-        else {
+    /** The box that has the cursor. Null when there is none, or when it holds a password. */
+    fun captureTarget(): Target? {
+        val found = try { findFocus(AccessibilityNodeInfo.FOCUS_INPUT) } catch (_: Exception) { null }
+        if (found?.isPassword == true) return null
+        val node = found?.takeIf { BoxFinder.takesText(it) } ?: try { searchForBox(found) } catch (_: Exception) { null }
+        if (node != null) {
+            if (node.isPassword) return null
             val hint = (if (Build.VERSION.SDK_INT >= 26) node.hintText?.toString() else null).orEmpty()
             val id = node.viewIdResourceName.orEmpty()
-            val label = when {
-                hint.contains("search", true) || id.contains("search", true) -> "Search box"
-                else -> appLabel(node.packageName?.toString())
-            }
-            Target(node, label)
+            val pkg = node.packageName?.toString()
+            return Target(node, if (hint.contains("search", true) || id.contains("search", true)) "Search box" else appLabel(pkg), pkg)
         }
-    } catch (e: Exception) { null }
+        return keyboardBox()
+    }
 
-    fun stillValid(t: Target): Boolean = try { t.node.refresh() && t.node.isEditable && t.node.isFocused } catch (e: Exception) { false }
+    /** Many apps (Sibau too) don't answer "which box has the cursor?", so look through what's on screen. */
+    private fun searchForBox(host: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+        host?.let { h -> BoxFinder.find(h, false)?.let { return it } }
+        val open = windows.orEmpty()
+        val keyboard = open.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+        val apps = open.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && (it.isFocused || it.isActive) }.mapNotNull { it.root }
+        for (root in apps.ifEmpty { listOfNotNull(rootInActiveWindow) }) BoxFinder.find(root, keyboard)?.let { return it }
+        return null
+    }
+
+    /** Android 13+: the box the keyboard is connected to, for apps that don't describe their boxes at all. */
+    private fun keyboardBox(): Target? {
+        if (Build.VERSION.SDK_INT < 33) return null
+        return try {
+            val im = inputMethod ?: return null
+            val info = im.currentInputEditorInfo
+            if (!im.currentInputStarted || im.currentInputConnection == null || info == null || !BoxFinder.plainText(info.inputType)) null
+            else Target(null, appLabel(info.packageName), info.packageName)
+        } catch (_: Exception) { null }
+    }
+
+    fun stillValid(t: Target): Boolean = try {
+        if (t.node == null) keyboardBox()?.pkg == t.pkg else t.node.refresh() && BoxFinder.takesText(t.node) && t.node.isFocused
+    } catch (e: Exception) { false }
+
+    /** Types through the keyboard's own connection (Android 13+). */
+    private suspend fun typeAsKeyboard(pkg: String?, text: String): (() -> Unit)? {
+        if (Build.VERSION.SDK_INT < 33 || keyboardBox()?.pkg != pkg) return null
+        return try {
+            val c = inputMethod?.currentInputConnection ?: return null
+            // the app answers on its own main thread, which for Sibau's pages is this one: don't block it
+            val near = withContext(Dispatchers.Default) { try { c.getSurroundingText(40, 40, 0) } catch (_: Exception) { null } }
+            val around = near?.text?.toString().orEmpty()
+            val s = (near?.selectionStart ?: 0).coerceIn(0, around.length); val e = (near?.selectionEnd ?: 0).coerceIn(s, around.length)
+            val ins = if (near == null) text else fitted(true, around.substring(0, s), around.substring(e), text)
+            c.commitText(ins, 1, null);
+            {
+                // undo: only while our words are still right before the cursor
+                if (keyboardBox()?.pkg == pkg) inputMethod?.currentInputConnection?.let { now ->
+                    scope.launch(Dispatchers.Default) { try {
+                        val t = now.getSurroundingText(ins.length, 0, 0)
+                        if (t != null && t.text.toString().take(t.selectionStart).endsWith(ins)) now.deleteSurroundingText(ins.length, 0)
+                    } catch (_: Exception) {} }
+                }
+            }
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+    }
 
     private fun appLabel(pkg: String?): String = try {
         if (pkg == null) "text box" else packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()
@@ -248,17 +301,19 @@ class SibauAccessibility : AccessibilityService() {
      * (bold, headings, links, Obsidian/Notion formatting) is left exactly as it was.
      * Replacing the whole text is only a fallback for plain boxes that can't paste.
      */
-    fun insert(t: Target, text: String): (() -> Unit)? {
-        val node = t.node
+    suspend fun insert(t: Target, text: String): (() -> Unit)? {
+        val node = t.node ?: return typeAsKeyboard(t.pkg, text)
         try { node.refresh() } catch (_: Exception) {}
         val showingHint = Build.VERSION.SDK_INT >= 26 && node.isShowingHintText
         val cur = if (showingHint) "" else node.text?.toString().orEmpty()
         val rawS = node.textSelectionStart; val rawE = node.textSelectionEnd
         val known = rawS in 0..cur.length && rawE in rawS..cur.length
+        // the app won't say where the cursor is: the keyboard's connection knows
+        if (!known && cur.isNotEmpty()) typeAsKeyboard(t.pkg, text)?.let { return it }
         val s = if (known) rawS else cur.length
         val e = if (known) rawE else s
         val before = cur.substring(0, s); val after = cur.substring(e)
-        val ins = if (known || cur.isEmpty()) fitted(node, before, after, text) else text
+        val ins = fitted(node.isMultiLine, before, after, text)
 
         val canPaste = node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_PASTE }
         if (canPaste) {
@@ -268,6 +323,7 @@ class SibauAccessibility : AccessibilityService() {
             if (node.performAction(AccessibilityNodeInfo.ACTION_PASTE)) {
                 // put back whatever you had copied before (Android allows this on some phones only)
                 if (old != null) Handler(Looper.getMainLooper()).postDelayed({ try { cm.setPrimaryClip(old) } catch (_: Exception) {} }, 600)
+                if (!known) return { try { node.refresh(); setText(node, cur) } catch (_: Exception) {} }
                 val start = s; val end = s + ins.length
                 return {
                     // undo: select exactly the words we added and cut them, leaving everything else alone
@@ -285,7 +341,7 @@ class SibauAccessibility : AccessibilityService() {
 
         // plain boxes that can't paste: rebuild the text (no formatting to lose there)
         val ok = setText(node, before + ins + after)
-        if (!ok) return null
+        if (!ok) return typeAsKeyboard(t.pkg, text)
         setSelection(node, before.length + ins.length)
         return {
             try { node.refresh(); setText(node, cur); setSelection(node, s) } catch (_: Exception) {}
@@ -293,12 +349,12 @@ class SibauAccessibility : AccessibilityService() {
     }
 
     /** Capital, spaces and full stop to suit where the words land. */
-    private fun fitted(node: AccessibilityNodeInfo, before: String, after: String, text: String): String {
+    private fun fitted(multiLine: Boolean, before: String, after: String, text: String): String {
         var ins = text
         val prev = before.trimEnd()
         if (prev.isNotEmpty() && prev.last() !in ".!?\n" && ins.takeWhile { it.isLetter() }.lowercase() in SENTENCE_STARTERS)
             ins = ins[0].lowercaseChar() + ins.substring(1)
-        if (!node.isMultiLine && (before + after).isBlank() && ins.endsWith(".") && ins.count { it == '.' } == 1) ins = ins.dropLast(1)
+        if (!multiLine && (before + after).isBlank() && ins.endsWith(".") && ins.count { it == '.' } == 1) ins = ins.dropLast(1)
         if (before.isNotEmpty() && !before.last().isWhitespace()) ins = " $ins"
         if (after.isNotEmpty() && !after.first().isWhitespace() && after.first() !in ".,!?") ins = "$ins "
         return ins
@@ -309,6 +365,9 @@ class SibauAccessibility : AccessibilityService() {
     /** A box being typed into live: what it held before, and what we last put there. */
     class Live(val target: Target, val original: String, val cursor: Int, val before: String, val after: String) {
         var shown: String? = null
+        var earlier = original   // what it held before that; slow boxes still show this for a moment
+        var words = ""           // our part of [shown]
+        var waits = 0
         var lost = false     // you changed the box yourself, or it stopped taking text
     }
 
@@ -317,7 +376,7 @@ class SibauAccessibility : AccessibilityService() {
      * empty boxes and one-line boxes; anywhere else the words are added once, when you stop.
      */
     fun startLive(t: Target): Live? = try {
-        val node = t.node
+        val node = t.node ?: return null
         node.refresh()
         val hint = Build.VERSION.SDK_INT >= 26 && node.isShowingHintText
         val cur = if (hint) "" else node.text?.toString().orEmpty()
@@ -330,29 +389,61 @@ class SibauAccessibility : AccessibilityService() {
         }
     } catch (e: Exception) { null }
 
+    private fun textOf(node: AccessibilityNodeInfo) =
+        if (Build.VERSION.SDK_INT >= 26 && node.isShowingHintText) "" else node.text?.toString().orEmpty()
+
     /** Puts the words so far into the box. False once the box is no longer ours to rewrite. */
     fun writeLive(l: Live, text: String): Boolean {
         if (l.lost || text.isEmpty()) return !l.lost
         try {
             val node = l.target.node
-            if (!node.refresh()) { l.lost = true; return false }
+            if (node == null || !node.refresh()) { l.lost = true; return false }
             val last = l.shown
-            if (last != null && node.text?.toString() != last) { l.lost = true; return false }
-            val ins = fitted(node, l.before, l.after, text)
+            if (last != null) when (BoxFinder.state(textOf(node), last, l.earlier)) {
+                BoxFinder.Box.OURS -> l.waits = 0
+                BoxFinder.Box.BEHIND -> { if (++l.waits > 8) l.lost = true; return !l.lost }   // a slow box: the next words try again
+                BoxFinder.Box.CHANGED -> { l.lost = true; return false }
+            }
+            val ins = fitted(node.isMultiLine, l.before, l.after, text)
             val value = l.before + ins + l.after
+            if (value == last) return true
             if (!setText(node, value)) { l.lost = true; return false }
             setSelection(node, l.before.length + ins.length)
-            l.shown = value
+            l.earlier = last ?: l.original; l.shown = value; l.words = ins
         } catch (e: Exception) { l.lost = true }
         return !l.lost
     }
 
+    /** Swaps the live words for the finished text. Returns an undo action, or null when the box can't be used. */
+    suspend fun finishLive(l: Live, text: String): (() -> Unit)? = try {
+        val node = l.target.node
+        val last = l.shown
+        if (node == null || last == null || !node.refresh()) null
+        else {
+            var tries = 0   // slow boxes get a moment to show the last words
+            while (BoxFinder.state(textOf(node), last, l.earlier) == BoxFinder.Box.BEHIND && tries++ < 6) { delay(120); node.refresh() }
+            val now = textOf(node)
+            l.lost = false
+            when {
+                BoxFinder.same(now, last) -> {
+                    val ins = fitted(node.isMultiLine, l.before, l.after, text)
+                    if (setText(node, l.before + ins + l.after)) { setSelection(node, l.before.length + ins.length); ({ try { node.refresh(); setText(node, l.original); setSelection(node, l.cursor) } catch (_: Exception) {} }) } else null
+                }
+                // it never really took the live words, or you sent them already: type the way a paste does
+                now.isBlank() || BoxFinder.same(now, l.original) -> insert(l.target, text)
+                // you added to it, or the app tidied it: swap only our words
+                else -> BoxFinder.swap(now, l.words, text)?.let { new ->
+                    if (setText(node, new)) ({ try { node.refresh(); setText(node, now) } catch (_: Exception) {} }) else null
+                }
+            }
+        }
+    } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+
     /** Puts the box back the way it was before you started talking. */
     fun restore(l: Live) {
-        if (l.shown == null || l.lost) return
-        try {
-            l.target.node.refresh(); setText(l.target.node, l.original); setSelection(l.target.node, l.cursor)
-        } catch (_: Exception) {}
+        val node = l.target.node
+        if (l.shown == null || l.lost || node == null) return
+        try { node.refresh(); setText(node, l.original); setSelection(node, l.cursor) } catch (_: Exception) {}
     }
 
     private fun setText(node: AccessibilityNodeInfo, value: String): Boolean = node.performAction(
