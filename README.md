@@ -40,11 +40,10 @@ Pick the speech model you want. Everything runs on your phone, in 8 languages.
 ## Screenshots
 
 <p>
-<img src="docs/screenshots/1.png" width="19%" alt="Your notes, grouped by day">
-<img src="docs/screenshots/2.png" width="19%" alt="Recording, with your words showing as you talk">
-<img src="docs/screenshots/3.png" width="19%" alt="Choosing the button style and size">
-<img src="docs/screenshots/4.png" width="19%" alt="Teaching Sibau your own words">
-<img src="docs/screenshots/5.png" width="19%" alt="Settings">
+<img src="docs/screenshots/1.png" width="24%" alt="Your notes, grouped by day">
+<img src="docs/screenshots/2.png" width="24%" alt="Recording, with your words showing as you talk">
+<img src="docs/screenshots/3.png" width="24%" alt="Choosing the button style and size">
+<img src="docs/screenshots/4.png" width="24%" alt="Teaching Sibau your own words">
 </p>
 
 
