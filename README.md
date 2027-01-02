@@ -13,7 +13,7 @@ Pick the speech model you want. Everything runs on your phone, in 8 languages.
 ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-141417?style=for-the-badge)](LICENSE)
 
-<a href="https://github.com/kozgiven/sibau/releases/latest/download/Sibau.apk"><img src="https://img.shields.io/badge/Download_APK-71_MB-1256D8?style=for-the-badge&logo=android&logoColor=white" alt="Download the Sibau APK" height="44"></a>
+<a href="https://github.com/kozgiven/sibau/releases/latest/download/Sibau.apk"><img src="https://img.shields.io/badge/Download_APK-1256D8?style=for-the-badge&logo=android&logoColor=white" alt="Download the Sibau APK" height="44"></a>
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/kozgiven/sibau"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="44"></a>
 
 <sub>Tap **Download APK** on your phone and the file downloads by itself. Then open it to install.</sub>
