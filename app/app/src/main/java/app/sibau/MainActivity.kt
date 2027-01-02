@@ -40,6 +40,7 @@ class MainActivity : ComponentActivity() {
     val resumeTick = mutableLongStateOf(0L)
     var openNote by mutableLongStateOf(-1L)
     var tab by mutableStateOf(0)
+    var page by mutableStateOf(SettingsPage.HOME)
 
     private val permLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { resumeTick.longValue++ }
 
@@ -102,6 +103,7 @@ class MainActivity : ComponentActivity() {
         else {
             openNote = savedInstanceState.getLong("openNote", -1L)
             tab = savedInstanceState.getInt("tab")
+            page = SettingsPage.entries[savedInstanceState.getInt("page")]
         }
         setContent {
             SibauApp(this)
@@ -113,6 +115,7 @@ class MainActivity : ComponentActivity() {
         super.onSaveInstanceState(outState)
         outState.putLong("openNote", openNote)
         outState.putInt("tab", tab)
+        outState.putInt("page", page.ordinal)
     }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handle(intent) }

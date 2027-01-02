@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import app.sibau.engine.SherpaAsr
 import app.sibau.engine.Tidy
 import app.sibau.engine.TinyAsr
 import kotlinx.coroutines.CoroutineScope
@@ -47,6 +48,10 @@ object Controller {
     private val engine = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
     private var asr: TinyAsr? = null
     private var asrPack = ""
+    /** The picked bigger model, if any. It has its own thread, so loading it doesn't hold up the live words. */
+    private val bigEngine = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+    private var big: SherpaAsr? = null
+    private var bigKey = ""
     private var recorder: Recorder? = null
     private var target: SibauAccessibility.Target? = null
     private var live: SibauAccessibility.Live? = null
@@ -72,6 +77,7 @@ object Controller {
 
     private fun start(fromArm: Boolean) {
         resetJob?.cancel()
+        Models.settle(app)
         if (!Models.speechReady(app)) { fail("Download this language in Sibau's Settings first."); openApp(); return }
         if (app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             fail("Sibau needs the microphone. Open Sibau to allow it."); openApp(); return
@@ -98,6 +104,20 @@ object Controller {
         }?.let { SibauAccessibility.instance?.startLive(it) }
         feed = audio
         liveJob = scope.launch(engine) { listenLive(audio) }
+        // load the bigger model while you talk, so it's ready when you stop
+        val l = Models.language()
+        if (Models.active(app, l) !== Models.TINY) scope.launch(bigEngine) { try { ensureBig(l) } catch (_: Throwable) {} }
+    }
+
+    /** The finished text, by the picked model. TinyASR steps in when that one can't run. */
+    private suspend fun write(samples: FloatArray, l: Models.Language): String {
+        if (Models.active(app, l) !== Models.TINY) {
+            val text = try { withContext(bigEngine) { ensureBig(l)?.transcribe(samples) } }
+                catch (e: CancellationException) { throw e } catch (_: Throwable) { null }
+            if (text != null) return text
+        }
+        check(Models.onPhone(app, l)) { "not enough memory for this model" }
+        return withContext(engine) { ensureAsr(l).transcribe(samples, l.code) }
     }
 
     /** Runs on the engine thread while you talk. Only a preview: the whole recording is read again at the end. */
@@ -152,7 +172,7 @@ object Controller {
                 if (samples.size < 8000) { fail("Too short. Tap, talk, then tap again."); return@launch }
                 var peak = 0f; for (s in samples) { val a = if (s < 0) -s else s; if (a > peak) peak = a }
                 if (peak < 0.002f) { fail("Heard only silence. Open Sibau once, then try again."); MicService.running = false; return@launch }
-                val raw = withContext(engine) { ensureAsr().transcribe(samples, Models.language().code) }
+                val raw = write(samples, Models.language())
                 scheduleRelease()
                 if (raw.isBlank()) { fail("Didn't catch that. Try again a bit closer."); return@launch }
                 val text = Tidy.apply(raw, Store.tidy, Store.words.value, Models.language().code)
@@ -222,7 +242,7 @@ object Controller {
                 // naming comes first: a name you say needs the engine, which does one thing at a time
                 delay(1500)
                 while (NameNoteActivity.spoken != null || recorder != null || state.value is BState.Working) delay(300)
-                val raw = withContext(engine) { ensureAsr(lang).transcribe(samples, lang.code) }
+                val raw = write(samples, lang)
                 val text = Tidy.apply(raw, Store.tidy, Store.words.value, lang.code)
                 val now = Store.note(note.id) ?: return@launch   // deleted meanwhile
                 if (text.isBlank() || now.text != note.text) return@launch   // nothing better, or you edited it
@@ -248,12 +268,30 @@ object Controller {
 
     private fun closeAsr() { asr?.close(); asr = null }
 
-    /** Free the speech model's memory when Sibau hasn't been used for 3 minutes. */
+    /** Only used on the big model's thread. Null when this phone can't run it right now. */
+    private fun ensureBig(l: Models.Language): SherpaAsr? {
+        val m = Models.active(app, l)
+        if (m === Models.TINY) return null
+        val key = m.id + "/" + l.code
+        big?.let { if (bigKey == key) return it }
+        closeBig()
+        if (!Models.memoryFor(app, m)) return null
+        Models.loading(m)   // stays counted if loading takes the app down
+        return SherpaAsr(Models.folder(app, m), l.code).also { big = it; bigKey = key; Models.loaded(m) }
+    }
+
+    private fun closeBig() { big?.close(); big = null }
+
+    /** Deletes a model once nothing is reading it. */
+    fun deleteModel(m: Model) { scope.launch { withContext(bigEngine) { if (bigKey.startsWith(m.id + "/")) closeBig(); Models.delete(app, m) } } }
+
+    /** Free the speech models' memory when Sibau hasn't been used for 3 minutes. */
     private fun scheduleRelease() {
         releaseJob?.cancel()
         releaseJob = scope.launch {
             delay(180_000)
             withContext(engine) { closeAsr() }
+            withContext(bigEngine) { closeBig() }
         }
     }
 

@@ -1,7 +1,7 @@
 <resources>
     <style name="Theme.Sibau" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">#F2F8FE</item>
-        <item name="android:statusBarColor">#F2F8FE</item>
+        <item name="android:windowBackground">#F1F6FA</item>
+        <item name="android:statusBarColor">#F1F6FA</item>
         <item name="android:navigationBarColor">#FFFFFF</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
@@ -13,7 +13,13 @@
     </style>
     <style name="Theme.Sibau.Popup" parent="android:Theme.Material.Light.Dialog.NoActionBar">
         <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:windowMinWidthMajor">90%</item>
-        <item name="android:windowMinWidthMinor">90%</item>
+        <item name="android:windowMinWidthMajor">100%</item>
+        <item name="android:windowMinWidthMinor">100%</item>
+        <item name="android:backgroundDimAmount">0.4</item>
+        <item name="android:windowAnimationStyle">@style/Sheet</item>
+    </style>
+    <style name="Sheet">
+        <item name="android:windowEnterAnimation">@anim/sheet_in</item>
+        <item name="android:windowExitAnimation">@anim/sheet_out</item>
     </style>
 </resources>

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -50,9 +51,11 @@ object Store {
     var exportFolder: String? get() = prefs.getString("exportFolder", null); set(v) { prefs.edit().putString("exportFolder", v).apply(); settingsVersion.value++ }
     /** The language spoken to Sibau, a code from Models.languages. */
     var language: String get() = prefs.getString("language", "en") ?: "en"; set(v) { prefs.edit().putString("language", v).apply(); settingsVersion.value++ }
-    /** 0 small, 1 medium, 2 large */
+    /** The picked speech model, an id from Models.models. */
+    var model: String get() = prefs.getString("model", "tiny") ?: "tiny"; set(v) { prefs.edit().putString("model", v).apply(); settingsVersion.value++ }
     /** 0 Pearl, 1 Clear glass, 2 Dark. */
     var buttonStyle: Int get() = prefs.getInt("buttonStyle", 0); set(v) { prefs.edit().putInt("buttonStyle", v).apply(); settingsVersion.value++ }
+    /** 0 small, 1 medium, 2 large */
     var buttonSize: Int get() = prefs.getInt("buttonSize", 1); set(v) { prefs.edit().putInt("buttonSize", v).apply(); settingsVersion.value++ }
     /** idle opacity percent */
     var idleOpacity: Int get() = prefs.getInt("idleOpacity", 90); set(v) { prefs.edit().putInt("idleOpacity", v).apply(); settingsVersion.value++ }
@@ -60,6 +63,10 @@ object Store {
     var buttonY: Int get() = prefs.getInt("by", -1); set(v) = prefs.edit().putInt("by", v).apply()
     fun getLong(k: String) = prefs.getLong(k, -1L)
     fun putLong(k: String, v: Long) = prefs.edit().putLong(k, v).apply()
+    /** On disk before this returns, so it survives a crash right after. */
+    fun putNow(k: String, v: Long) { prefs.edit().putLong(k, v).commit() }
+    /** Something the settings pages show has changed, such as a finished download. */
+    fun touch() { settingsVersion.update { it + 1 } }
 
     // ---- notes ----
     private fun parseNotes(a: JSONArray) = (0 until a.length()).map { i ->

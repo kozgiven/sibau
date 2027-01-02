@@ -53,7 +53,7 @@ class SibauAccessibility : AccessibilityService() {
         wm = getSystemService(WindowManager::class.java)
         scope.launch { Store.settingsVersion.collect { refreshButton() } }
         scope.launch { Controller.state.collect { render(it) } }
-        scope.launch { Controller.levels.collect { capsule?.let { c -> c.levels = it; c.invalidate() } } }
+        scope.launch { Controller.levels.collect { capsule?.let { c -> c.levels = it; c.invalidate() }; button?.let { b -> b.level = it.last(); if (b.state is BState.Listening) b.invalidate() } } }
     }
 
     /** Rotating or folding changes the screen size: put the button back inside it. */
@@ -72,7 +72,7 @@ class SibauAccessibility : AccessibilityService() {
     private fun dp(v: Float) = v * resources.displayMetrics.density
     private fun screenW() = if (Build.VERSION.SDK_INT >= 30) wm.currentWindowMetrics.bounds.width() else resources.displayMetrics.widthPixels
     private fun screenH() = if (Build.VERSION.SDK_INT >= 30) wm.currentWindowMetrics.bounds.height() else resources.displayMetrics.heightPixels
-    private fun size() = dp(listOf(48f, 58f, 68f)[Store.buttonSize.coerceIn(0, 2)]).toInt()
+    private fun size() = dp(ButtonStyle.dp(Store.buttonSize)).toInt()
 
     private fun removeViews() {
         button?.let { try { wm.removeView(it) } catch (_: Exception) {} }; button = null
@@ -104,6 +104,7 @@ class SibauAccessibility : AccessibilityService() {
             wm.addView(c, cp); capsule = c
             val b = ButtonView(this)
             b.setOnTouchListener(Touch())
+            b.setOnClickListener { Controller.toggle() }   // for screen readers; fingers go through Touch
             wm.addView(b, bp); button = b
         } else {
             wm.updateViewLayout(button, bp)
@@ -113,14 +114,26 @@ class SibauAccessibility : AccessibilityService() {
 
     private fun render(s: BState) {
         val b = button ?: return
-        b.state = s
-        b.alpha = if (s is BState.Idle) Store.idleOpacity / 100f else 1f
-        b.invalidate()
+        b.show(s)
+        b.contentDescription = when (s) {
+            is BState.Listening -> "Stop and write it out"
+            is BState.Working -> s.message
+            else -> "Talk to Sibau"
+        }
+        b.animate().alpha(if (s is BState.Idle) Store.idleOpacity / 100f else 1f).setDuration(220).start()
         val c = capsule ?: return
-        if (s is BState.Idle) { c.visibility = View.GONE; return }
-        c.state = s
+        if (s is BState.Idle) { c.slideBack(); return }
+        c.show(s)
+        c.contentDescription = when (s) {
+            is BState.Listening -> "Listening"
+            is BState.Working -> s.message
+            is BState.Typed -> "Typed into ${s.label}. Undo"
+            is BState.Saved -> "Saved as a note: ${s.title}. Open"
+            is BState.Error -> s.message
+            BState.Idle -> null
+        }
         placeCapsule()
-        c.visibility = View.VISIBLE
+        c.slideOut()
         c.invalidate()
     }
 
@@ -131,9 +144,9 @@ class SibauAccessibility : AccessibilityService() {
         val centreX = bp.x + pad + s / 2
         val centreY = bp.y + pad + s / 2
         val right = centreX > screenW() / 2
-        // the bar reaches the middle of the button; it is never taller than the button
+        // the bar reaches the middle of the button
         cp.width = dp(236f).toInt() + s / 2 + pad
-        cp.height = minOf(dp(52f).toInt(), s - dp(6f).toInt()) + 2 * pad
+        cp.height = dp(ButtonStyle.BAR).toInt() + 2 * pad
         cp.x = if (right) centreX + pad - cp.width else centreX - pad
         cp.x = cp.x.coerceIn(0, maxOf(0, screenW() - cp.width))
         cp.y = centreY - cp.height / 2
@@ -159,6 +172,7 @@ class SibauAccessibility : AccessibilityService() {
         override fun onTouch(v: View, e: MotionEvent): Boolean {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    button?.press(true)
                     downX = e.rawX; downY = e.rawY; startX = bp.x; startY = bp.y
                     dragging = false; longPressed = false
                     v.postDelayed(longPress, 550)
@@ -172,6 +186,7 @@ class SibauAccessibility : AccessibilityService() {
                     }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    button?.press(false)
                     v.removeCallbacks(longPress)
                     if (dragging) {
                         if (e.rawY > screenH() - dp(90f)) {
@@ -192,7 +207,7 @@ class SibauAccessibility : AccessibilityService() {
             val s = bp.width
             val endX = if (bp.x + s / 2 < screenW() / 2) 0 else screenW() - s
             ValueAnimator.ofInt(bp.x, endX).apply {
-                duration = 180
+                duration = 340; interpolator = android.view.animation.OvershootInterpolator(1.1f)
                 addUpdateListener {
                     bp.x = it.animatedValue as Int
                     try { wm.updateViewLayout(v, bp) } catch (_: Exception) {}

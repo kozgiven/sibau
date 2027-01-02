@@ -7,7 +7,7 @@
 **A free, local Wispr Flow alternative for Android.**<br>
 **The fastest speech-to-text, built with [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR).**<br>
 <sub>TinyASR's own test: about 48× faster than real time on a Galaxy Z Fold7.</sub><br>
-One floating button: talk and it types as you speak, or saves a note. 46 languages, offline.
+One floating button: talk and it types as you speak, or saves a note. 8 languages, offline.
 
 [![Version](https://img.shields.io/github/v/release/kozgiven/sibau?style=for-the-badge&label=version&color=0B6BCB)](https://github.com/kozgiven/sibau/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/kozgiven/sibau/total?style=for-the-badge&color=1F9D63)](https://github.com/kozgiven/sibau/releases)
@@ -57,36 +57,32 @@ One floating button: talk and it types as you speak, or saves a note. 46 languag
 | 📤 **Export** | Markdown, text or CSV. Save to a folder (such as an Obsidian vault) or share. |
 | 💾 **Backup** | Save your notes to a file and restore them on another phone. |
 | 🔒 **Private** | No account, no cloud, and recordings are never saved. |
-| ✈️ **Works offline** | Internet is only used to download extra languages. |
-| 🌍 **46 languages** | Speak [your own language](#languages); pick it in Settings. |
+| ✈️ **Works offline** | Internet is only used to download languages and speech models. |
+| 🌍 **8 languages** | English, Spanish, French, German, Thai, Japanese, Korean and Hindi. |
+| 🧠 **Pick your model** | Start with the small built-in one, or download a [bigger one](#speech-models) for the finished text. |
 | ✨ **Tidy text** | Removes "um" and repeated words, and fixes the names on your Words list. |
 
 ## Languages
 
-**Speak your own language. You don't need to speak English.** Sibau takes down what you say in the language you pick; it does not translate. The app's menus are in English, so here is where to tap: **Settings ⚙ → Speech → Language you speak**, choose yours, and download it once (30–40 MB). English, Spanish, Italian and Portuguese are already inside.
+English, Spanish, French, German, Thai, Japanese, Korean and Hindi. Sibau writes down what you say in the language you pick; it does not translate. Setup asks for your language, and you can change it later in **Settings → Voice**. English and Spanish are built in; the others are a 30–40 MB download. The app's menus are in English.
 
-| | |
-|---|---|
-| Español | Habla y Sibau escribe. Elige tu idioma en **Settings ⚙ → Language you speak**. |
-| Português | Fale e o Sibau escreve. Escolha o seu idioma em **Settings ⚙ → Language you speak**. |
-| Français | Parlez, Sibau écrit. Choisissez votre langue dans **Settings ⚙ → Language you speak**. |
-| Deutsch | Sprich, und Sibau schreibt. Wähle deine Sprache unter **Settings ⚙ → Language you speak**. |
-| Bahasa Indonesia | Bicara, Sibau mengetik. Pilih bahasa Anda di **Settings ⚙ → Language you speak**. |
-| Tiếng Việt | Bạn nói, Sibau gõ chữ. Chọn ngôn ngữ tại **Settings ⚙ → Language you speak**. |
-| 中文 | 开口说话，Sibau 帮你打字。在 **Settings ⚙ → Language you speak** 中选择语言。 |
-| 日本語 | 話すだけで Sibau が文字にします。**Settings ⚙ → Language you speak** で言語を選んでください。 |
-| 한국어 | 말하면 Sibau가 받아 적습니다. **Settings ⚙ → Language you speak**에서 언어를 선택하세요. |
-| हिन्दी | बोलिए, Sibau टाइप करेगा। **Settings ⚙ → Language you speak** में अपनी भाषा चुनें। |
-| ไทย | พูดแล้ว Sibau พิมพ์ให้ เลือกภาษาของคุณที่ **Settings ⚙ → Language you speak** |
-| Русский | Говорите, а Sibau печатает. Выберите язык: **Settings ⚙ → Language you speak**. |
-| العربية | تكلّم و Sibau يكتب. اختر لغتك من **Settings ⚙ → Language you speak**. |
+> [!NOTE]
+> Versions up to 2.6 listed 46 languages. If you need one that is no longer here, stay on [2.6](https://github.com/kozgiven/sibau/releases/tag/v2.6).
 
-<details>
-<summary>All 46 languages</summary>
+## Speech models
 
-Arabic, Bengali, Bulgarian, Burmese, Cantonese, Chinese, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hebrew, Hindi, Hungarian, Indonesian, Italian, Japanese, Khmer, Korean, Lao, Latvian, Lithuanian, Malay, Norwegian, Persian, Polish, Portuguese, Romanian, Russian, Serbian, Slovak, Slovenian, Spanish, Swedish, Tamil, Telugu, Thai, Turkish, Ukrainian, Urdu, Vietnamese.
+TinyASR always writes the live words. If you pick a bigger model, it rewrites the finished text after you tap stop. You can switch or delete models in Settings.
 
-</details>
+| Model | Size | Languages | Accuracy in English |
+|---|---|---|---|
+| TinyASR | built in | all 8 | 94.5% |
+| Parakeet 110M | 132 MB | English | 97.6% |
+| Parakeet v2 | 661 MB | English | 98.3% |
+| Parakeet v3 | 672 MB | English, Spanish, French, German | 98.1% |
+| Parakeet Ultra | 672 MB | English, Spanish, French, German | 98.5% |
+| Whisper Small | 375 MB | all 8 | 96.6% |
+
+<sub>Published results on LibriSpeech, clear read-aloud English. Your voice and phone may differ. Bigger models are slower and need more memory; Whisper Small is the slowest. For Thai, Japanese, Korean and Hindi, start with TinyASR: it did as well or better in our small test.</sub>
 
 ## Install
 
@@ -98,7 +94,9 @@ Arabic, Bengali, Bulgarian, Burmese, Cantonese, Chinese, Croatian, Czech, Danish
 |---|---|
 | 🎙️ Microphone | Allow it |
 | 🔘 Sibau button | Turn it on in Accessibility |
-| 🔋 Battery | Set to "No restrictions" |
+| 🔋 Battery | Let Sibau stay on |
+| 🌍 Language | Pick the one you speak |
+| 🧠 Model | Keep TinyASR, or download a bigger one |
 
 > [!TIP]
 > **Seeing "Restricted setting" when you turn on Accessibility?** Open App info for Sibau, tap ⋮, choose **Allow restricted settings**, then try again.
@@ -114,7 +112,7 @@ adb shell appops set app.sibau ACCESS_RESTRICTED_SETTINGS allow
 
 </details>
 
-**Requirements:** Android 8.0+, 64-bit (arm64) phone, about 200 MB of free storage.
+**Requirements:** Android 8.0+, 64-bit (arm64) phone, about 200 MB of free storage, plus the size of any bigger model you download.
 
 ## How it works
 
@@ -122,10 +120,11 @@ adb shell appops set app.sibau ACCESS_RESTRICTED_SETTINGS allow
 |---|---|
 | Floating button + typing into other apps | Android Accessibility Service (overlay + the focused text box only) |
 | Speech to text | Telegram's [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) (INT4 models, [Rust library](https://github.com/dkaraush/tinyasr) through a small JNI bridge) |
+| Bigger speech models | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), on the phone |
 | Note names | Your own, from the pop-up (the first few words until then) |
 | Clean-up | Rule-based: removes "um/uh" and repeated words, applies your Words list |
 
-English, Spanish, Italian and Portuguese are built in. Another language is a 30–40 MB download when you pick it. Sibau takes one language at a time and does not detect it.
+Sibau takes one language at a time and does not detect it.
 
 ## Build
 
@@ -137,6 +136,7 @@ sh native/build.sh   # only after changing the native bridge or the TinyASR vers
 
 - **JDK 17 and the Android SDK (platform 35)** are needed. Point to the SDK with `local.properties` (`sdk.dir=...`) or `ANDROID_HOME`.
 - **Release signing:** put a `keystore.properties` file next to `settings.gradle.kts` with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`. Without it the release APK is built unsigned.
+- **sherpa-onnx:** the first build downloads its Android library from GitHub and checks its SHA-256.
 - **Native library:** the built `libsibau_asr.so` is in the repository. Rebuilding it needs Rust (`rustup target add aarch64-linux-android`) and the Android NDK.
 - **Engine test on a PC:** `app/enginetest` runs the same speech and clean-up code on the desktop JVM. Build `native/sibau_asr.c` for your PC, point `SIBAU_LIB` (its folder), and `WAV` at local files, then run `gradle run`.
 
@@ -151,3 +151,5 @@ sh native/build.sh   # only after changing the native bridge or the TinyASR vers
 
 - **App code:** MIT (see [LICENSE](LICENSE)).
 - **Speech recognition:** [TinyASR](https://github.com/dkaraush/tinyasr) library and [models](https://huggingface.co/TelegramMessenger/TinyASR), Apache 2.0. The bundled voice detector is [Silero VAD](https://github.com/snakers4/silero-vad) (MIT).
+- **Optional models** (downloaded only if you pick them): Parakeet by NVIDIA and Parakeet Ultra by Moondream, based on NVIDIA's v3 (both [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)); [Whisper](https://github.com/openai/whisper) by OpenAI (MIT). Converted for phones by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0).
+- **Font:** [Inter](https://github.com/rsms/inter) (SIL Open Font License 1.1).

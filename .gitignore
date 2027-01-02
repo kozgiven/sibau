@@ -16,3 +16,6 @@ design/
 
 # built by native/build.sh
 native/build/
+
+# fetched by app/app/build.gradle.kts
+app/app/libs/*.aar
