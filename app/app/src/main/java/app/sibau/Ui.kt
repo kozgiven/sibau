@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.widget.Toast
 import app.sibau.engine.NoteFormat
 import androidx.compose.foundation.background
@@ -110,7 +111,7 @@ fun NavBar(sel: Int, onSel: (Int) -> Unit) {
 // ---------------- setup ----------------
 
 @Composable
-fun SetupScreen(a: MainActivity, onDone: () -> Unit) {
+fun SetupScreen(a: MainActivity, brand: PhoneBrand = phoneBrand(), onDone: () -> Unit) {
     val tick by a.resumeTick
     val mic = remember(tick) { a.micGranted() }
     var a11y by remember { mutableStateOf(SibauAccessibility.isEnabled(a)) }
@@ -131,11 +132,12 @@ fun SetupScreen(a: MainActivity, onDone: () -> Unit) {
         Step(1, "Microphone", "So Sibau can hear you", mic) { a.askMic() }
 
         Card(pad = 14) {
-            StepRow(2, "Turn on the Sibau button", "In Accessibility, find Sibau (Xiaomi: Downloaded apps › Sibau button) and switch it on.", a11y,
+            StepRow(2, "Turn on the Sibau button", "Tap Open, find \"Sibau button\" and switch it on. It may be in a list of downloaded or installed apps.", a11y,
                 if (a11y) null else "Open") { a.openAccessibility() }
-            if (!a11y) {
+            // Android 13+ blocks accessibility for apps installed outside an app store until this is allowed
+            if (!a11y && Build.VERSION.SDK_INT >= 33) {
                 Spacer(Modifier.height(8.dp))
-                Text("Greyed out or says \"Restricted setting\"? Tap below, then ⋮ (top right) › Allow restricted settings, then try again.",
+                Text("Greyed out or \"Restricted setting\"? Try switching it on once. Then tap below, ⋮ (top right) › Allow restricted settings, and try again.",
                     fontSize = 12.sp, color = MUTED, lineHeight = 17.sp)
                 Spacer(Modifier.height(6.dp))
                 Chip("Open App info", onClick = { a.openAppInfo() })
@@ -143,15 +145,24 @@ fun SetupScreen(a: MainActivity, onDone: () -> Unit) {
         }
 
         Card(pad = 14) {
-            StepRow(3, "Keep it running", "Xiaomi closes apps to save battery. Set battery to \"No restrictions\" and turn on Autostart.", battery,
-                if (battery) null else "Battery") { a.askBattery() }
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip("Autostart", onClick = { a.openAutostart() })
-                Chip("Lock screen permission", onClick = { a.openXiaomiPermissions() })
+            StepRow(3, "Keep it running",
+                "Phones close background apps to save battery. " +
+                    if (brand == PhoneBrand.XIAOMI) "Set battery to \"No restrictions\" and turn on Autostart."
+                    else "Tap Battery and allow it. If you see choices, pick \"Unrestricted\" or \"Don't optimise\".",
+                battery, if (battery) null else "Battery") { a.askBattery() }
+            if (brand == PhoneBrand.XIAOMI) {
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip("Autostart", onClick = { a.openAutostart() })
+                    Chip("Lock screen permission", onClick = { a.openXiaomiPermissions() })
+                }
+                Spacer(Modifier.height(6.dp))
+                Text("For the lock screen: Other permissions › Show on Lock screen › Allow.", fontSize = 12.sp, color = MUTED, lineHeight = 17.sp)
             }
-            Spacer(Modifier.height(6.dp))
-            Text("For the lock screen on Xiaomi: Other permissions › Show on Lock screen › Allow.", fontSize = 12.sp, color = MUTED, lineHeight = 17.sp)
+            if (brand == PhoneBrand.SAMSUNG) {
+                Spacer(Modifier.height(8.dp))
+                Text("Also add Sibau to \"Never sleeping apps\" (search for it in Settings).", fontSize = 12.sp, color = MUTED, lineHeight = 17.sp)
+            }
         }
 
         Spacer(Modifier.height(4.dp))
@@ -256,6 +267,13 @@ fun NoteScreen(id: Long, onBack: () -> Unit) {
                 text = if (text != savedText) text else cur.text))
             savedTitle = title; savedText = text
         }
+    }
+    // the careful transcript can arrive while the note is open: show it unless you have started editing
+    val notes by Store.notes.collectAsState()
+    LaunchedEffect(notes) {
+        val cur = Store.note(id) ?: return@LaunchedEffect
+        if (title == savedTitle) { title = cur.title; savedTitle = cur.title }
+        if (text == savedText) { text = cur.text; savedText = cur.text }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { save() }
     DisposableEffect(Unit) { onDispose { save() } }
@@ -402,9 +420,9 @@ fun SettingsScreen(a: MainActivity, onSetup: () -> Unit) {
         }
         SectionLabel("Help")
         Card(pad = 4) {
-            InfoRow("Run setup again", "Microphone, button, Xiaomi battery and lock screen", "›", onClick = onSetup)
+            InfoRow("Run setup again", if (phoneBrand() == PhoneBrand.XIAOMI) "Microphone, button, battery and lock screen" else "Microphone, button and battery", "›", onClick = onSetup)
         }
-        Text("Sibau 2.6 · open source · audio is never saved and nothing leaves this phone.",
+        Text("Sibau 2.7 · open source · audio is never saved and nothing leaves this phone.",
             fontSize = 12.sp, color = MUTED, modifier = Modifier.padding(vertical = 16.dp))
     }
 }

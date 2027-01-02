@@ -23,6 +23,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** Phones that need extra setup advice. Redmi and Poco are Xiaomi. */
+enum class PhoneBrand { XIAOMI, SAMSUNG, OTHER }
+
+fun phoneBrand(manufacturer: String = Build.MANUFACTURER, brand: String = Build.BRAND): PhoneBrand {
+    val names = listOf(manufacturer.lowercase(), brand.lowercase())
+    return when {
+        names.any { it == "xiaomi" || it == "redmi" || it == "poco" } -> PhoneBrand.XIAOMI
+        "samsung" in names -> PhoneBrand.SAMSUNG
+        else -> PhoneBrand.OTHER
+    }
+}
+
 class MainActivity : ComponentActivity() {
     /** Bumped in onResume so setup checks refresh after returning from Android settings. */
     val resumeTick = mutableLongStateOf(0L)
@@ -134,13 +146,13 @@ class MainActivity : ComponentActivity() {
         if (!go(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")), quiet = true)) openAppInfo()
     }
 
-    /** Xiaomi: Autostart list. Falls back to App info on other phones. */
+    /** Xiaomi only: Autostart list. Falls back to App info if that screen is missing. */
     fun openAutostart() {
         val i = Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")
         if (!go(i, quiet = true)) openAppInfo()
     }
 
-    /** Xiaomi: "Other permissions" (Show on lock screen). Falls back to App info. */
+    /** Xiaomi only: "Other permissions" (Show on lock screen). Falls back to App info. */
     fun openXiaomiPermissions() {
         val i = Intent("miui.intent.action.APP_PERM_EDITOR")
             .setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity")

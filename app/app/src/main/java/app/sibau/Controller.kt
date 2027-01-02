@@ -52,6 +52,8 @@ object Controller {
     private var live: SibauAccessibility.Live? = null
     private var feed: Channel<FloatArray>? = null
     private var liveJob: Job? = null
+    /** What the live recognition has made of this recording so far. */
+    private var heard = ""
     private var startedAt = 0L
     private var releaseJob: Job? = null
     private var resetJob: Job? = null
@@ -85,6 +87,7 @@ object Controller {
         val audio = Channel<FloatArray>(Channel.UNLIMITED)
         try { r.start(levels) { audio.trySend(it) } } catch (e: Exception) { fail("Microphone is busy or blocked."); return }
         recorder = r
+        heard = ""
         startedAt = System.currentTimeMillis()
         state.value = BState.Listening(startedAt)
         // a forgotten recording stops by itself, so nothing is silently thrown away past the limit
@@ -121,6 +124,7 @@ object Controller {
 
     private fun showLive(text: String) {
         val s = state.value as? BState.Listening ?: return
+        heard = text
         live?.let { SibauAccessibility.instance?.writeLive(it, text) }
         // not on the lock screen: the bar would show what you said
         if (!app.getSystemService(KeyguardManager::class.java).isKeyguardLocked) state.value = s.copy(text = text)
@@ -135,7 +139,12 @@ object Controller {
         limitJob?.cancel()
         val samples = r.stop()
         val duration = System.currentTimeMillis() - startedAt
-        feed?.close(); feed = null
+        feed?.cancel(); feed = null   // the whole recording is read again, so live work still waiting is dropped
+        if (heard.isNotBlank() && NameNoteActivity.spoken == null && live?.shown == null && boxToTypeInto() == null) {
+            live = null
+            saveNow(samples, heard, duration)
+            return
+        }
         state.value = BState.Working("Writing it out…")
         scope.launch {
             try {
@@ -169,8 +178,7 @@ object Controller {
                 }
 
                 // Sibau's own boxes (like the name pop-up) are always typed into, even with typing into other apps off.
-                val box = a11y?.let { it.captureTarget() ?: target?.takeIf { t -> it.stillValid(t) } }
-                val t = box?.takeIf { Store.typeIntoBox || it.node.packageName?.toString() == app.packageName }
+                val t = boxToTypeInto()
                 // the box changed under us while typing live: leave it alone and keep the text as a note
                 if (typing != null) { copy(text); copied = true }
                 if (typing == null && t != null && a11y != null) {
@@ -183,16 +191,44 @@ object Controller {
                     }
                     copy(text); copied = true
                 }
-                val note = Note(System.currentTimeMillis(), Tidy.title(text), text, startedAt, duration)
-                Store.addNote(note)
-                val locked = app.getSystemService(KeyguardManager::class.java).isKeyguardLocked
-                state.value = BState.Saved(note.id, if (locked) "Unlock to read it" else note.title, copied)
-                resetLater(5000)
-                // the note is already safe; the pop-up only renames it
-                if (Store.askName) NameNoteActivity.launch(app, note.id)
+                saveNote(text, duration, copied)
             } catch (e: Throwable) {
                 fail("Something went wrong: " + (e.message ?: e.javaClass.simpleName).take(60))
             }
+        }
+    }
+
+    private fun boxToTypeInto(): SibauAccessibility.Target? =
+        SibauAccessibility.instance?.let { it.captureTarget() ?: target?.takeIf { t -> it.stillValid(t) } }
+            ?.takeIf { Store.typeIntoBox || it.node.packageName?.toString() == app.packageName }
+
+    private fun saveNote(text: String, duration: Long, copied: Boolean): Note {
+        val note = Note(System.currentTimeMillis(), Tidy.title(text), text, startedAt, duration)
+        Store.addNote(note)
+        val locked = app.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        state.value = BState.Saved(note.id, if (locked) "Unlock to read it" else note.title, copied)
+        resetLater(5000)
+        // the note is already safe; the pop-up only renames it
+        if (Store.askName) NameNoteActivity.launch(app, note.id)
+        return note
+    }
+
+    /** Saves the live words at once, so the naming pop-up doesn't wait, then swaps in the careful version. */
+    private fun saveNow(samples: FloatArray, preview: String, duration: Long) {
+        val lang = Models.language()
+        val note = try { saveNote(preview, duration, false) } catch (e: Exception) { fail("Couldn't save the note."); return }
+        scope.launch {
+            try {
+                // naming comes first: a name you say needs the engine, which does one thing at a time
+                delay(1500)
+                while (NameNoteActivity.spoken != null || recorder != null || state.value is BState.Working) delay(300)
+                val raw = withContext(engine) { ensureAsr(lang).transcribe(samples, lang.code) }
+                val text = Tidy.apply(raw, Store.tidy, Store.words.value, lang.code)
+                val now = Store.note(note.id) ?: return@launch   // deleted meanwhile
+                if (text.isBlank() || now.text != note.text) return@launch   // nothing better, or you edited it
+                Store.updateNote(now.copy(text = text, title = if (now.title == note.title) Tidy.title(text) else now.title))
+            } catch (_: Throwable) {   // the live words stay saved
+            } finally { if (recorder == null) scheduleRelease() }
         }
     }
 
@@ -204,8 +240,7 @@ object Controller {
     fun dismiss() { if (state.value !is BState.Listening && state.value !is BState.Working) state.value = BState.Idle }
 
     /** Only used on the engine thread. */
-    private fun ensureAsr(): TinyAsr {
-        val l = Models.language()
+    private fun ensureAsr(l: Models.Language = Models.language()): TinyAsr {
         asr?.let { if (asrPack == l.pack) return it }
         closeAsr()
         return TinyAsr(Models.speechModel(app, l), Models.voiceDetector(app)).also { asr = it; asrPack = l.pack }
