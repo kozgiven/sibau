@@ -4,35 +4,36 @@
 
 # Sibau
 
-**A free, local Wispr Flow alternative for Android.**<br>
-**The fastest speech-to-text, built with [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR).**<br>
-<sub>TinyASR's own test: about 48× faster than real time on a Galaxy Z Fold7.</sub><br>
-One floating button: talk and it types as you speak, or saves a note. 8 languages, offline.
+**Free, open-source voice typing and voice notes for Android.**<br>
+A local Wispr Flow alternative: tap one floating button, talk, and it types for you or saves a note.<br>
+Pick the speech model you want. Everything runs on your phone, in 8 languages.
 
 [![Version](https://img.shields.io/github/v/release/kozgiven/sibau?style=for-the-badge&label=version&color=0B6BCB)](https://github.com/kozgiven/sibau/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/kozgiven/sibau/total?style=for-the-badge&color=1F9D63)](https://github.com/kozgiven/sibau/releases)
 ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-141417?style=for-the-badge)](LICENSE)
 
-<a href="https://github.com/kozgiven/sibau/releases/latest"><img src="https://img.shields.io/badge/Download_APK-GitHub-181717?style=for-the-badge&logo=github&logoColor=white" alt="Download the APK from GitHub" height="44"></a>
+<a href="https://github.com/kozgiven/sibau/releases/latest/download/Sibau.apk"><img src="https://img.shields.io/badge/Download_APK-71_MB-1256D8?style=for-the-badge&logo=android&logoColor=white" alt="Download the Sibau APK" height="44"></a>
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/kozgiven/sibau"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="44"></a>
+
+<sub>Tap **Download APK** on your phone and the file downloads by itself. Then open it to install.</sub>
 <!-- ORION BADGE: after Sibau is listed, open it in Orion Store (Developer Mode), copy the "Markdown Badge"
      under Developer Deep Links, and paste it on the line below. -->
 
-[Features](#features) · [Languages](#languages) · [Install](#install) · [How it works](#how-it-works) · [Build](#build)
+[Features](#features) · [Speech models](#speech-models) · [Languages](#languages) · [Install](#install) · [How it works](#how-it-works) · [Build](#build)
 
 <br>
 
 <p>
-<img src="docs/demo-1.gif" width="48%" alt="Type anywhere: your words go into the selected text box">&nbsp;
-<img src="docs/demo-2.gif" width="48%" alt="Save a note and say its name">
+<img src="docs/demo-1.gif" width="48%" alt="Type anywhere: your words go into the selected text box as you say them">&nbsp;
+<img src="docs/demo-2.gif" width="48%" alt="Save a note, then say its name">
 </p>
 <p>
-<img src="docs/demo-3.gif" width="48%" alt="Search your notes">&nbsp;
-<img src="docs/demo-4.gif" width="48%" alt="Export and back up your notes">
+<img src="docs/demo-3.gif" width="48%" alt="Setup: pick your language, pick a speech model and download it">&nbsp;
+<img src="docs/demo-4.gif" width="48%" alt="Search your notes and open one">
 </p>
 
-<sub>Animated mock-ups</sub>
+<sub>Sibau 3.0 with sample notes, made on a PC. The download is sped up.</sub>
 
 </div>
 
@@ -40,11 +41,10 @@ One floating button: talk and it types as you speak, or saves a note. 8 language
 
 <p>
 <img src="docs/screenshots/1.png" width="24%" alt="Live voice typing">
-<img src="docs/screenshots/2.png" width="24%" alt="Saving a note">
-<img src="docs/screenshots/3.png" width="24%" alt="Searching notes">
-<img src="docs/screenshots/4.png" width="24%" alt="Export and backup">
+<img src="docs/screenshots/2.png" width="24%" alt="Naming a note">
+<img src="docs/screenshots/3.png" width="24%" alt="Picking a speech model">
+<img src="docs/screenshots/4.png" width="24%" alt="Backup and export">
 </p>
-<sub>Illustrations of the app.</sub>
 
 ## Features
 
@@ -52,26 +52,19 @@ One floating button: talk and it types as you speak, or saves a note. 8 language
 |---|---|
 | ⌨️ **Types for you** | Text box selected (YouTube search, WhatsApp, email…)? Tap, talk, tap, and your words appear in it. |
 | ⚡ **Live** | Words show up while you are still talking. |
-| 📝 **Saves notes** | Nothing selected? You get a dated note, and a small box to name it: say it or type it. |
-| 🫧 **Your button** | Pearl, Clear glass or Dark, in three sizes. |
-| 📤 **Export** | Markdown, text or CSV. Save to a folder (such as an Obsidian vault) or share. |
-| 💾 **Backup** | Save your notes to a file and restore them on another phone. |
+| 🧠 **Pick your model** | Six open speech models, from small and fast to big and more accurate. [Compare them](#speech-models). |
+| 📝 **Saves notes** | Nothing selected? You get a dated note, and a box to name it opens as soon as you stop: say it or type it. |
+| 🌍 **8 languages** | English, Spanish, French, German, Thai, Japanese, Korean and Hindi. |
 | 🔒 **Private** | No account, no cloud, and recordings are never saved. |
 | ✈️ **Works offline** | Internet is only used to download languages and speech models. |
-| 🌍 **8 languages** | English, Spanish, French, German, Thai, Japanese, Korean and Hindi. |
-| 🧠 **Pick your model** | Start with the small built-in one, or download a [bigger one](#speech-models) for the finished text. |
 | ✨ **Tidy text** | Removes "um" and repeated words, and fixes the names on your Words list. |
-
-## Languages
-
-English, Spanish, French, German, Thai, Japanese, Korean and Hindi. Sibau writes down what you say in the language you pick; it does not translate. Setup asks for your language, and you can change it later in **Settings → Voice**. English and Spanish are built in; the others are a 30–40 MB download. The app's menus are in English.
-
-> [!NOTE]
-> Versions up to 2.6 listed 46 languages. If you need one that is no longer here, stay on [2.6](https://github.com/kozgiven/sibau/releases/tag/v2.6).
+| 🫧 **Your button** | Pearl, Glass or Dark, in three sizes. |
+| 📤 **Export and backup** | Markdown, text or CSV, to a folder (such as an Obsidian vault) or shared. Back up and restore on another phone. |
+| 💙 **Open source** | Free under the MIT licence. |
 
 ## Speech models
 
-TinyASR always writes the live words. If you pick a bigger model, it rewrites the finished text after you tap stop. You can switch or delete models in Settings.
+Setup shows the models that understand your language. The small one, TinyASR, is built in and always writes the live words. If you pick a bigger one, it writes the finished text after you tap stop. You can switch or delete models in Settings.
 
 | Model | Size | Languages | Accuracy in English |
 |---|---|---|---|
@@ -84,9 +77,16 @@ TinyASR always writes the live words. If you pick a bigger model, it rewrites th
 
 <sub>Published results on LibriSpeech, clear read-aloud English. Your voice and phone may differ. Bigger models are slower and need more memory; Whisper Small is the slowest. For Thai, Japanese, Korean and Hindi, start with TinyASR: it did as well or better in our small test.</sub>
 
+## Languages
+
+English, Spanish, French, German, Thai, Japanese, Korean and Hindi. Sibau writes down what you say in the language you pick; it does not translate. Setup asks for your language, and you can change it later in **Settings → Voice**. English and Spanish are built in; the others are a 30–40 MB download. The app's menus are in English.
+
+> [!NOTE]
+> Versions up to 2.6 listed 46 languages. If you need one that is no longer here, stay on [2.6](https://github.com/kozgiven/sibau/releases/tag/v2.6).
+
 ## Install
 
-**1.** Download the APK from the [latest release](https://github.com/kozgiven/sibau/releases/latest) and open it on your phone.
+**1.** On your phone, tap **[Download Sibau.apk](https://github.com/kozgiven/sibau/releases/latest/download/Sibau.apk)** and open the file. If Android asks, allow your browser to install apps.
 
 **2.** Open Sibau and follow Setup:
 
@@ -119,8 +119,8 @@ adb shell appops set app.sibau ACCESS_RESTRICTED_SETTINGS allow
 | Part | What runs it |
 |---|---|
 | Floating button + typing into other apps | Android Accessibility Service (overlay + the focused text box only) |
-| Speech to text | Telegram's [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) (INT4 models, [Rust library](https://github.com/dkaraush/tinyasr) through a small JNI bridge) |
-| Bigger speech models | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), on the phone |
+| Live words, and the small model | Telegram's [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) (INT4 models, [Rust library](https://github.com/dkaraush/tinyasr) through a small JNI bridge) |
+| Bigger models (Parakeet, Whisper) | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), also on the phone |
 | Note names | Your own, from the pop-up (the first few words until then) |
 | Clean-up | Rule-based: removes "um/uh" and repeated words, applies your Words list |
 
