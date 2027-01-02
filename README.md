@@ -52,17 +52,17 @@ Pick the speech model you want. Everything runs on your phone, in 8 languages.
 
 | | |
 |---|---|
-| ⌨️ **Types for you** | Text box selected (YouTube search, WhatsApp, email…)? Tap, talk, tap, and your words appear in it. |
-| ⚡ **Live** | Words show up while you are still talking. |
-| 🧠 **Pick your model** | Six open speech models, from small and fast to big and more accurate. [Compare them](#speech-models). |
-| 📝 **Saves notes** | Nothing selected? You get a dated note, and a box to name it opens as soon as you stop: say it or type it. |
-| 🌍 **8 languages** | English, Spanish, French, German, Thai, Japanese, Korean and Hindi. |
-| 🔒 **Private** | No account, no cloud, and recordings are never saved. |
-| ✈️ **Works offline** | Internet is only used to download languages and speech models. |
-| ✨ **Tidy text** | Removes "um" and repeated words, and fixes the names on your Words list. |
-| 🫧 **Your button** | Pearl, Glass or Dark, in three sizes. |
-| 📤 **Export and backup** | Markdown, text or CSV, to a folder (such as an Obsidian vault) or shared. Back up and restore on another phone. |
-| 💙 **Open source** | Free under the MIT licence. |
+| **Types for you** | Text box selected (YouTube search, WhatsApp, email…)? Tap, talk, tap, and your words appear in it. |
+| **Live** | Words show up while you are still talking. |
+| **Pick your model** | Six open speech models, from small and fast to big and more accurate. [Compare them](#speech-models). |
+| **Saves notes** | Nothing selected? You get a dated note, and a box to name it opens as soon as you stop: say it or type it. |
+| **8 languages** | English, Spanish, French, German, Thai, Japanese, Korean and Hindi. |
+| **Private** | No account, no cloud, and recordings are never saved. |
+| **Works offline** | Internet is only used to download languages and speech models. |
+| **Tidy text** | Removes "um" and repeated words, and fixes the names on your Words list. |
+| **Your button** | Pearl, Glass or Dark, in three sizes. |
+| **Export and backup** | Markdown, text or CSV, to a folder (such as an Obsidian vault) or shared. Back up and restore on another phone. |
+| **Open source** | Free under the MIT licence. |
 
 ## Speech models
 
@@ -94,11 +94,11 @@ English, Spanish, French, German, Thai, Japanese, Korean and Hindi. Sibau writes
 
 | Step | What to do |
 |---|---|
-| 🎙️ Microphone | Allow it |
-| 🔘 Sibau button | Turn it on in Accessibility |
-| 🔋 Battery | Let Sibau stay on |
-| 🌍 Language | Pick the one you speak |
-| 🧠 Model | Keep TinyASR, or download a bigger one |
+| Microphone | Allow it |
+| Sibau button | Turn it on in Accessibility |
+| Battery | Let Sibau stay on |
+| Language | Pick the one you speak |
+| Model | Keep TinyASR, or download a bigger one |
 
 > [!TIP]
 > **Seeing "Restricted setting" when you turn on Accessibility?** Open App info for Sibau, tap ⋮, choose **Allow restricted settings**, then try again.
