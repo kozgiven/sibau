@@ -76,7 +76,13 @@ class SibauAccessibility : AccessibilityService() {
     }
 
     private fun dp(v: Float) = v * resources.displayMetrics.density
-    private fun screenW() = if (Build.VERSION.SDK_INT >= 30) wm.currentWindowMetrics.bounds.width() else resources.displayMetrics.widthPixels
+    /** The width the button can use: not under a navigation bar at the side in landscape. */
+    private fun screenW(): Int {
+        if (Build.VERSION.SDK_INT < 30) return resources.displayMetrics.widthPixels
+        val m = wm.currentWindowMetrics
+        val side = m.windowInsets.getInsetsIgnoringVisibility(android.view.WindowInsets.Type.navigationBars())
+        return m.bounds.width() - side.left - side.right
+    }
     private fun screenH() = if (Build.VERSION.SDK_INT >= 30) wm.currentWindowMetrics.bounds.height() else resources.displayMetrics.heightPixels
     private fun size() = dp(ButtonStyle.dp(Store.buttonSize)).toInt()
 
@@ -93,7 +99,8 @@ class SibauAccessibility : AccessibilityService() {
         val box = s + 2 * pad
         bp.width = box; bp.height = box
         if (button == null) {
-            bp.x = if (Store.buttonX >= 0) Store.buttonX.coerceIn(0, screenW() - box) else screenW() - box
+            // it always rests against a side, so only the side is kept: the screen may have turned since
+            bp.x = if (Store.buttonX == 0) 0 else screenW() - box
             bp.y = if (Store.buttonY >= 0) Store.buttonY.coerceIn(0, screenH() - box) else (screenH() * 0.38f).toInt()
             // the bar goes on first so the button sits above it and gets its own taps
             val c = CapsuleView(this)

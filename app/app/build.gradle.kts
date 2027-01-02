@@ -14,8 +14,8 @@ android {
         applicationId = "app.sibau"
         minSdk = 26
         targetSdk = 35
-        versionCode = 14
-        versionName = "3.0.2"
+        versionCode = 15
+        versionName = "3.0.3"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
     // Release signing comes from keystore.properties (not in git). Without it, release builds are unsigned.

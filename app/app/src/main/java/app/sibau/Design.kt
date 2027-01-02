@@ -1,6 +1,7 @@
 @file:OptIn(ExperimentalMaterial3Api::class, ExperimentalTextApi::class)
 package app.sibau
 
+import androidx.compose.ui.platform.LocalDensity
 import android.graphics.Paint
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -251,16 +252,23 @@ fun Field(value: String, hint: String, modifier: Modifier = Modifier, done: (() 
 
 @Composable
 fun SettingRow(label: String, sub: String = "", value: String = "", glyph: Glyph? = null, valueColor: Color = MUTED,
-               end: Glyph? = Glyph.CHEVRON, endColor: Color = MUTED, labelColor: Color = INK, onClick: () -> Unit) =
+               end: Glyph? = Glyph.CHEVRON, endColor: Color = MUTED, labelColor: Color = INK, onClick: () -> Unit) {
+    // with large text the value goes under the label instead of squeezing it
+    val big = LocalDensity.current.fontScale >= 1.3f
+    val valueType = type(13, if (valueColor == MUTED) 400 else 700, valueColor)
     Row(Modifier.fillMaxWidth().pressRow(onClick).heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (glyph != null) Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(SOFT), contentAlignment = Alignment.Center) { Icon(glyph, 20.dp) }
-        Labels(label, sub, Modifier.weight(1f), labelColor)
-        if (value.isNotEmpty() || end != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (value.isNotEmpty()) T(value, type(13, if (valueColor == MUTED) 400 else 700, valueColor), Modifier.widthIn(max = 150.dp), lines = 1)
+        Column(Modifier.weight(1f)) {
+            Labels(label, sub, Modifier, labelColor)
+            if (big && value.isNotEmpty()) T(value, valueType)
+        }
+        if ((!big && value.isNotEmpty()) || end != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (!big && value.isNotEmpty()) T(value, valueType, Modifier.widthIn(max = 150.dp), lines = 1)
             if (end != null) Icon(end, if (end == Glyph.CHEVRON) 16.dp else 20.dp, endColor, if (end == Glyph.CHEVRON) 2.4f else 2f)
         }
     }
+}
 
 @Composable
 fun Labels(label: String, sub: String, modifier: Modifier, color: Color = INK) = Column(modifier) {
@@ -305,7 +313,7 @@ private fun Toggle(on: Boolean, source: MutableInteractionSource) {
 @Composable
 fun Segmented(options: List<String>, sel: Int, onSel: (Int) -> Unit) {
     val pos by animateFloatAsState(sel.coerceIn(0, options.lastIndex).toFloat(), tween(200, easing = SMOOTH), label = "segment")
-    Row(Modifier.fillMaxWidth().drawBehind {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().drawBehind {
         val gap = 6.dp.toPx(); val pad = 3.dp.toPx()
         drawRoundRect(SOFT, Offset(0f, gap), Size(size.width, size.height - 2 * gap), CornerRadius(10.dp.toPx()))
         val w = (size.width - 2 * pad) / options.size
@@ -316,7 +324,7 @@ fun Segmented(options: List<String>, sel: Int, onSel: (Int) -> Unit) {
             val color by animateColorAsState(if (on) Color.White else INK, tween(200), label = "segment text")
             Box(Modifier.weight(1f).heightIn(min = 44.dp).clickable(remember { MutableInteractionSource() }, null, role = Role.RadioButton) { onSel(i) }
                 .semantics { selected = on }.padding(horizontal = 4.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
-                T(o, type(13, if (on) 700 else 400, color), lines = 1)
+                T(o, type(13, if (on) 700 else 400, color), lines = 2, align = TextAlign.Center)
             }
         }
     }

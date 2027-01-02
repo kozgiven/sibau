@@ -39,6 +39,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.AnnotatedString
@@ -57,6 +59,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SibauApp(a: MainActivity) = SibauTheme {
     var showSetup by remember { mutableStateOf(!Store.setupDone) }
@@ -65,8 +68,9 @@ fun SibauApp(a: MainActivity) = SibauTheme {
     val window = (LocalContext.current as? Activity)?.window
     @Suppress("DEPRECATION")
     SideEffect { window?.navigationBarColor = (if (tabs) SURF else BG).toArgb() }
-    Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().background(BG).imePadding()) {
+    Box(Modifier.fillMaxSize().background(BG)) {
+        // clear of a side navigation bar or camera hole when the phone is on its side
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).imePadding()) {
             Box(Modifier.weight(1f)) {
                 // "note 12", "tab 0" or "setup"; notes and setup lie deeper than the tabs
                 val place = if (showSetup) "setup" else if (reading) "note ${a.openNote}" else "tab ${a.tab}"
@@ -81,10 +85,13 @@ fun SibauApp(a: MainActivity) = SibauTheme {
                 }
                 ToastHost(Modifier.align(Alignment.BottomCenter).let { if (tabs) it else it.navigationBarsPadding() })
             }
-            AnimatedVisibility(tabs, enter = expandVertically(tween(300, easing = SMOOTH)) + fadeIn(tween(200)), exit = shrinkVertically(tween(260, easing = SMOOTH)) + fadeOut(tween(120))) {
+            // out of the way while typing, which matters most in landscape
+            AnimatedVisibility(tabs && !WindowInsets.isImeVisible, enter = expandVertically(tween(300, easing = SMOOTH)) + fadeIn(tween(200)), exit = shrinkVertically(tween(260, easing = SMOOTH)) + fadeOut(tween(120))) {
                 TabBar(a.tab) { a.tab = it }
             }
         }
+        // scrolled text stops short of the clock and battery
+        Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(BG))
         SheetHost()
     }
 }
@@ -212,10 +219,14 @@ private fun SearchBox(q: String, onChange: (String) -> Unit) =
 @Composable
 private fun NoteCard(n: Note, q: String, day: String, modifier: Modifier, onClick: () -> Unit) =
     Column(modifier.fillMaxWidth().padding(bottom = 8.dp).clip(ROUND).background(SURF).pressRow(onClick).padding(horizontal = 14.dp, vertical = 12.dp)) {
+        // with large text the date would squeeze the title out, so it gets its own line
+        val big = LocalDensity.current.fontScale > 1.15f
+        val meta = "$day${time(n.created)} \u00B7 ${dur(n.durationMs)}"
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             T(marked(n.title, q, false), type(16, 700, spacing = -0.015f), Modifier.weight(1f), lines = 1)
-            T("$day${time(n.created)} \u00B7 ${dur(n.durationMs)}", metaType(), lines = 1)
+            if (!big) T(meta, metaType(), lines = 1)
         }
+        if (big) T(meta, metaType(), lines = 1)
         Spacer(Modifier.height(2.dp))
         T(marked(n.text, q, true), type(14, color = MUTED, line = 1.45f), lines = 2)
     }
@@ -302,8 +313,12 @@ private fun SheetHost() {
         LaunchedEffect(Unit) { t.animateTo(1f, spring(0.78f, 420f)) }
         val leave = { then: () -> Unit -> scope.launch { t.animateTo(0f, tween(170)); then() }; Unit }
         BackHandler { leave(q.onKeep) }
+        // the keyboard goes away so the question has room
+        val focus = LocalFocusManager.current
+        LaunchedEffect(Unit) { focus.clearFocus() }
         Box(Modifier.fillMaxSize().drawBehind { drawRect(SCRIM, alpha = t.value.coerceIn(0f, 1f)) }.clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Keep") { leave(q.onKeep) }
-            .navigationBarsPadding().padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 28.dp), contentAlignment = Alignment.BottomCenter) {
+            .navigationBarsPadding().imePadding().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+            .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 28.dp), contentAlignment = Alignment.BottomCenter) {
             Column(Modifier.fillMaxWidth().graphicsLayer { translationY = (1 - t.value) * (size.height + 28 * density) }.clip(RoundedCornerShape(20.dp)).background(SURF)
                 .clickable(remember { MutableInteractionSource() }, null) {}.semantics { paneTitle = q.title }.padding(16.dp)) {
                 T(q.title, type(16, 600, spacing = -0.015f), lines = 2)

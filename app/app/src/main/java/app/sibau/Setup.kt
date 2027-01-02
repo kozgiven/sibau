@@ -1,5 +1,6 @@
 package app.sibau
 
+import androidx.compose.ui.platform.LocalConfiguration
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -145,7 +146,7 @@ fun SetupScreen(a: MainActivity, brand: PhoneBrand = phoneBrand(), onLeave: () -
             }
         }
         // what else you can do on this page; the room stays, so the button doesn't jump
-        if (step == MODEL || step == DOWNLOAD) Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(44.dp), contentAlignment = Alignment.Center) {
+        if (step == MODEL || step == DOWNLOAD) Box(Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 44.dp), contentAlignment = Alignment.Center) {
             when {
                 step == MODEL -> Link("Compare these models") { comparing = true }
                 stopped && model !== Models.TINY && Models.onPhone(a, l) -> Link("Use TinyASR for now") { stopDownload(a, model, l); step = LAST }
@@ -158,13 +159,15 @@ fun SetupScreen(a: MainActivity, brand: PhoneBrand = phoneBrand(), onLeave: () -
 }
 
 /** A page with a list to choose from. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ListPage(title: String, sub: String, link: String = "", onLink: () -> Unit = {}, list: @Composable () -> Unit) =
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Spacer(Modifier.height(20.dp))
         T(title, titleType(26))
-        Row(Modifier.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-            T(sub, type(14, color = MUTED), Modifier.weight(1f, fill = false))
+        // the link drops to its own line when there isn't room beside the text
+        FlowRow(Modifier.heightIn(min = 44.dp), verticalArrangement = Arrangement.Center) {
+            T(sub, type(14, color = MUTED), Modifier.align(Alignment.CenterVertically))
             if (link.isNotEmpty()) Link(link, onLink)
         }
         list()
@@ -192,7 +195,8 @@ private fun Hint(t: String, top: Int = 20) = T(t, type(13, color = MUTED, line =
 private fun StepPage(glyph: Glyph?, done: Boolean, title: String, sub: String, extra: @Composable ColumnScope.() -> Unit) =
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(28.dp))
-        Box(Modifier.pop(80).breathe()) {
+        // no picture on a short screen (landscape), so the instructions show without scrolling
+        if (done || LocalConfiguration.current.screenHeightDp >= 500) Box(Modifier.pop(80).breathe()) {
             if (glyph == null) Lion(120.dp, 28.dp)
             else Box(Modifier.size(120.dp).clip(RoundedCornerShape(28.dp)).background(SOFT), contentAlignment = Alignment.Center) { Icon(glyph, 54.dp, width = 1.8f) }
             // a green tick pops in as soon as the step is allowed

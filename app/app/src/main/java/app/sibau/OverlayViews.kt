@@ -343,7 +343,7 @@ class PreviewView(ctx: Context) : View(ctx) {
         val box = s + 2 * pad
         put(c, button, cx - box / 2, cy - box / 2, box, box)
         // at rest, in the chosen style and see-through: while recording every style turns red
-        if (withIdle) {
+        if (withIdle && x >= 20f * d + s) {   // left out when the card is too narrow for both
             val layer = c.saveLayerAlpha(null, Store.idleOpacity * 255 / 100)
             put(c, idle, 20f * d - pad, cy - box / 2, box, box)
             c.restoreToCount(layer)

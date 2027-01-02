@@ -137,7 +137,7 @@ private fun Chart(title: String, note: String, rows: List<Triple<String, Float, 
                     if (label.isEmpty()) T("not listed", type(12, color = MUTED))
                     else Box(Modifier.fillMaxWidth((share * grow.value).coerceIn(0f, 1f)).widthIn(min = 6.dp).height(10.dp).background(ACC, CircleShape))
                 }
-                T(label, type(12).copy(fontFeatureSettings = "tnum"), Modifier.weight(0.75f), lines = 1, align = TextAlign.End)
+                T(label, type(12).copy(fontFeatureSettings = "tnum"), Modifier.widthIn(min = 56.dp), lines = 1, align = TextAlign.End)
             }
         }
     }

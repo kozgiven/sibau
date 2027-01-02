@@ -83,7 +83,7 @@ object Controller {
             fail("Sibau needs the microphone. Open Sibau to allow it."); openApp(); return
         }
         if (!MicService.running) {
-            if (fromArm) fail("Android blocked the microphone. Open Sibau once, then try again.")
+            if (fromArm) fail("Mic blocked. Open Sibau once, then try again.")
             else ArmActivity.launch(app, record = true)
             return
         }

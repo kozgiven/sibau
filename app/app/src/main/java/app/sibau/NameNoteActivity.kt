@@ -1,5 +1,7 @@
 package app.sibau
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
@@ -60,7 +62,8 @@ class NameNoteActivity : ComponentActivity() {
         LaunchedEffect(Unit) { focus.requestFocus() }
         val save = { rename(name); finish() }
         SibauTheme {
-            Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp).clip(RoundedCornerShape(22.dp)).background(BG).padding(18.dp)) {
+            Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp).clip(RoundedCornerShape(22.dp)).background(BG)
+                .verticalScroll(rememberScrollState()).padding(18.dp)) {
                 T("Name this note", type(20, 700, spacing = -0.015f))
                 Spacer(Modifier.height(12.dp))
                 Field(name, "Say or type a name", Modifier.focusRequester(focus), done = save) { name = it }
