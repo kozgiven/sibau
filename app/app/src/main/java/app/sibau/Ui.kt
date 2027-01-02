@@ -39,7 +39,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.AnnotatedString
@@ -49,9 +48,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.delay
@@ -69,24 +65,27 @@ fun SibauApp(a: MainActivity) = SibauTheme {
     val window = (LocalContext.current as? Activity)?.window
     @Suppress("DEPRECATION")
     SideEffect { window?.navigationBarColor = (if (tabs) SURF else BG).toArgb() }
-    Column(Modifier.fillMaxSize().background(BG).imePadding()) {
-        Box(Modifier.weight(1f)) {
-            // "note 12", "tab 0" or "setup"; notes and setup lie deeper than the tabs
-            val place = if (showSetup) "setup" else if (reading) "note ${a.openNote}" else "tab ${a.tab}"
-            Pages(place, { if (it == "setup") 20 else if (it.startsWith("note")) 10 else it.last().digitToInt() }) { p ->
-                when {
-                    p == "setup" -> SetupScreen(a, onLeave = { showSetup = false }) { a.finishSetup(); showSetup = false }
-                    p.startsWith("note") -> NoteScreen(p.substring(5).toLong()) { a.openNote = -1 }
-                    p == "tab 0" -> NotesScreen { a.openNote = it }
-                    p == "tab 1" -> WordsScreen()
-                    else -> SettingsScreens(a) { showSetup = true }
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().background(BG).imePadding()) {
+            Box(Modifier.weight(1f)) {
+                // "note 12", "tab 0" or "setup"; notes and setup lie deeper than the tabs
+                val place = if (showSetup) "setup" else if (reading) "note ${a.openNote}" else "tab ${a.tab}"
+                Pages(place, { if (it == "setup") 20 else if (it.startsWith("note")) 10 else it.last().digitToInt() }) { p ->
+                    when {
+                        p == "setup" -> SetupScreen(a, onLeave = { showSetup = false }) { a.finishSetup(); showSetup = false }
+                        p.startsWith("note") -> NoteScreen(p.substring(5).toLong()) { a.openNote = -1 }
+                        p == "tab 0" -> NotesScreen { a.openNote = it }
+                        p == "tab 1" -> WordsScreen()
+                        else -> SettingsScreens(a) { showSetup = true }
+                    }
                 }
+                ToastHost(Modifier.align(Alignment.BottomCenter).let { if (tabs) it else it.navigationBarsPadding() })
             }
-            ToastHost(Modifier.align(Alignment.BottomCenter).let { if (tabs) it else it.navigationBarsPadding() })
+            AnimatedVisibility(tabs, enter = expandVertically(tween(300, easing = SMOOTH)) + fadeIn(tween(200)), exit = shrinkVertically(tween(260, easing = SMOOTH)) + fadeOut(tween(120))) {
+                TabBar(a.tab) { a.tab = it }
+            }
         }
-        AnimatedVisibility(tabs, enter = expandVertically(tween(300, easing = SMOOTH)) + fadeIn(tween(200)), exit = shrinkVertically(tween(260, easing = SMOOTH)) + fadeOut(tween(120))) {
-            TabBar(a.tab) { a.tab = it }
-        }
+        SheetHost()
     }
 }
 
@@ -275,30 +274,49 @@ fun NoteScreen(id: Long, onBack: () -> Unit) {
     }
 }
 
+private class Sheet(val title: String, val note: String, val onKeep: () -> Unit, val onDelete: () -> Unit)
+
+/** The question on screen, drawn by [SheetHost] over the whole app. */
+private var sheet by mutableStateOf<Sheet?>(null)
+
 /** Asks before deleting; tapping the dimmed part keeps it. */
 @Composable
-fun ConfirmSheet(title: String, note: String, onKeep: () -> Unit, onDelete: () -> Unit) =
-    Dialog(onKeep, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        (LocalView.current.parent as? DialogWindowProvider)?.window?.let { w -> SideEffect { w.setDimAmount(0f) } }
+fun ConfirmSheet(title: String, note: String, onKeep: () -> Unit, onDelete: () -> Unit) {
+    val keep by rememberUpdatedState(onKeep)
+    val delete by rememberUpdatedState(onDelete)
+    DisposableEffect(title, note) {
+        val mine = Sheet(title, note, { keep() }, { delete() })
+        sheet = mine
+        onDispose { if (sheet === mine) sheet = null }
+    }
+}
+
+// Not a Dialog: on newer Android its window sat a status bar too low and cut off the buttons.
+@Composable
+private fun SheetHost() {
+    val q = sheet ?: return
+    key(q) {
         // the page dims while the sheet springs up; it goes back down before anything happens
         val t = remember { Animatable(0f) }
         val scope = rememberCoroutineScope()
         LaunchedEffect(Unit) { t.animateTo(1f, spring(0.78f, 420f)) }
         val leave = { then: () -> Unit -> scope.launch { t.animateTo(0f, tween(170)); then() }; Unit }
-        Box(Modifier.fillMaxSize().drawBehind { drawRect(SCRIM, alpha = t.value.coerceIn(0f, 1f)) }.clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Keep") { leave(onKeep) }
+        BackHandler { leave(q.onKeep) }
+        Box(Modifier.fillMaxSize().drawBehind { drawRect(SCRIM, alpha = t.value.coerceIn(0f, 1f)) }.clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Keep") { leave(q.onKeep) }
             .navigationBarsPadding().padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 28.dp), contentAlignment = Alignment.BottomCenter) {
             Column(Modifier.fillMaxWidth().graphicsLayer { translationY = (1 - t.value) * (size.height + 28 * density) }.clip(RoundedCornerShape(20.dp)).background(SURF)
-                .clickable(remember { MutableInteractionSource() }, null) {}.padding(16.dp)) {
-                T(title, type(16, 600, spacing = -0.015f), lines = 2)
-                T(note, type(12, color = MUTED))
+                .clickable(remember { MutableInteractionSource() }, null) {}.semantics { paneTitle = q.title }.padding(16.dp)) {
+                T(q.title, type(16, 600, spacing = -0.015f), lines = 2)
+                T(q.note, type(12, color = MUTED))
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    BigButton("Keep", Modifier.weight(1f), bg = SOFT, fg = INK) { leave(onKeep) }
-                    BigButton("Delete", Modifier.weight(1f), bg = REC) { leave(onDelete) }
+                    BigButton("Keep", Modifier.weight(1f), bg = SOFT, fg = INK) { leave(q.onKeep) }
+                    BigButton("Delete", Modifier.weight(1f), bg = REC) { leave(q.onDelete) }
                 }
             }
         }
     }
+}
 
 private fun copy(ctx: Context, t: String) =
     ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Sibau", t))
