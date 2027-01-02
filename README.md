@@ -47,7 +47,7 @@ Pick the speech model you want. Everything runs on your phone, in 8 languages.
 <img src="docs/screenshots/5.png" width="19%" alt="Settings">
 </p>
 
-<sub>Sibau on a Xiaomi 15T.</sub>
+
 
 ## Features
 
