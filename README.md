@@ -118,6 +118,8 @@ adb shell appops set app.sibau ACCESS_RESTRICTED_SETTINGS allow
 
 ## How it works
 
+<img src="docs/how-it-works.png" width="100%" alt="Tap the floating button and talk. Speech becomes text on the phone, then is typed into the selected text box, or saved as a note if no box is selected.">
+
 | Part | What runs it |
 |---|---|
 | Floating button + typing into other apps | Android Accessibility Service (overlay + the focused text box only) |
